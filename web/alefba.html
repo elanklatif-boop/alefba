@@ -421,12 +421,18 @@ a.btn { text-decoration: none; }
 .opt.correct { border-color: var(--good); background: var(--good-soft); }
 .opt.wrong { border-color: var(--bad); background: var(--bad-soft); }
 .opt:disabled { cursor: default; }
-.match { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.match .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.mitem { min-height: 58px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 10px; cursor: pointer; font-weight: 500; }
+/* one grid for both columns (filled top to bottom), so every row is as tall as its tallest box and the boxes beside
+   each other line up */
+.match { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; gap: 10px; }
+.match .col { display: contents; }
+.mitem { min-height: 64px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 10px; cursor: pointer; font-weight: 500; transition: background 0.2s, border-color 0.2s, opacity 0.2s; }
+.mitem .mpic { margin-right: 4px; }
+.mitem:not(.fa) { flex-direction: row; }
 .mitem.fa { font-family: var(--font-fa); font-size: 1.7rem; line-height: 1.25; font-weight: 600; }
 .mitem.picked { border-color: var(--turq); background: var(--turq-soft); }
-.mitem.matched { background: var(--raised); color: var(--muted); border-style: dashed; cursor: default; }
+.mitem.matched { background: var(--good-soft); border-color: var(--good); color: var(--ink); opacity: 0.7; cursor: default; position: relative; }
+.mitem.matched::after { content: "✓"; position: absolute; top: 6px; right: 10px; font-family: var(--font-ui); font-size: 0.8rem; font-weight: 700; color: var(--good); }
+.tap-sound { align-self: flex-end; margin: -6px 0 4px; text-decoration: none; font-size: 0.82rem; }
 .mitem.miss { border-color: var(--bad); background: var(--bad-soft); }
 .built { font-family: var(--font-fa); font-size: 2.5rem; font-weight: 600; line-height: 1.4; text-align: center; color: var(--turq); min-height: 1.4em; border-bottom: 2px solid var(--line); padding-bottom: 6px; }
 .tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; direction: rtl; }
@@ -4673,7 +4679,7 @@ function buildGames(lv) {
 }
 function showMemory(box, ex) {
   box.append(el("span", "ex-tag", "Game"), el("h2", "ex-title", "Memory: find the pairs"));
-  box.append(el("p", "ex-sub", "Tap two cards. Match each Persian word with its picture."));
+  box.append(el("p", "ex-sub", "Tap two cards. Match each Persian word with its picture."), tapSoundToggle());
   const cards = shuffle(ex.words.flatMap(W => [{ W, side: "word" }, { W, side: "pic" }]));
   const grid = el("div", "mem"); grid.id = "memGrid";
   const M = R.mem = { open: [], found: 0, tries: 0, busy: false, missed: new Set() };
@@ -4686,7 +4692,7 @@ function showMemory(box, ex) {
       if (M.busy || b.classList.contains("up") || R.phase !== "answer") return;
       b.classList.add("up"); face.hidden = false; b.querySelector(".mem-back").hidden = true;
       b.setAttribute("aria-label", c.side === "word" ? `${c.W.fa}, ${c.W.tr}` : `Picture: ${c.W.m}`);
-      if (c.side === "word") speak(wordAudio(c.W));
+      if (c.side === "word" && tapSoundOn()) speak(wordAudio(c.W));
       M.open.push({ b, c, face });
       if (M.open.length < 2) return;
       const [x, y] = M.open; M.open = []; M.tries++;
@@ -6117,6 +6123,8 @@ function showExercise() {
     fingDecide(ex);
     box.append(el("h2", "ex-title", ex.title));
     const wrap = el("div", "match"), left = el("div", "col"), right = el("div", "col");
+    wrap.style.gridTemplateRows = `repeat(${ex.pairs.length}, minmax(64px, auto))`;
+    if (ex.pairs.some(p => p.audio)) box.append(tapSoundToggle());
     R.match = { picked: null, done: 0, missed: new Set() };
     shuffle(ex.pairs.map((p, i) => ({ p, i }))).forEach(({ p, i }) => {
       const b = fa("button", "mitem fa", p.l); b.dataset.i = i; b.dataset.side = "l";
@@ -6131,6 +6139,15 @@ function showExercise() {
     box.append(idkButton());
     return setMain("Continue", false, false);
   }
+}
+// Matching and the memory game say a word aloud when it's tapped, which makes them easier. A switch on the card turns
+// that off (and on again); it's remembered.
+const tapSoundOn = () => !(S.prefs && S.prefs.tapSound === false);
+function tapSoundToggle() {
+  const b = el("button", "link-btn tap-sound"); b.type = "button"; b.id = "tapSoundBtn";
+  const show = () => { const on = tapSoundOn(); b.textContent = on ? "🔊 Words are said when you tap them" : "🔇 Words aren't said when you tap them"; b.setAttribute("aria-pressed", String(on)); };
+  b.addEventListener("click", () => { S.prefs.tapSound = !tapSoundOn(); save(); show(); count(S.prefs.tapSound ? "tap_sound_on" : "tap_sound_off"); });
+  show(); return b;
 }
 const RUN_SAY = { 3: "3 in a row! 🔥", 5: "5 in a row! ⚡", 8: "8 in a row! You're on fire 🔥", 12: "12 in a row! Unstoppable 🌟" };
 function afterAnswer(ok, ex, gaveUp) {
@@ -6278,7 +6295,7 @@ function compareVoices(ex) {
   playClip(R.say.mine, () => { if (hasAudio(ex.audio)) speak(ex.audio); });
 }
 let MINE_URL = null;
-const APP_VERSION = "v182";
+const APP_VERSION = "v183";
 function openMicTest() {
   const wrap = el("div", "sheet-wrap"); wrap.id = "micTest";
   const sheet = el("div", "sheet"), box = el("div", "shell gutter"); sheet.append(box); wrap.append(sheet);
@@ -6414,7 +6431,7 @@ function checkTrace() {
 function tapMatch(b) {
   if (R.phase !== "answer" || b.classList.contains("matched")) return;
   const ex = current(), M = R.match;
-  if (b.dataset.side === "l") speak(ex.pairs[b.dataset.i].audio);
+  if (b.dataset.side === "l" && tapSoundOn()) speak(ex.pairs[b.dataset.i].audio); // (unless they've switched it off: harder)
   if (!M.picked || M.picked.dataset.side === b.dataset.side) {
     if (M.picked) M.picked.classList.remove("picked");
     M.picked = b; b.classList.add("picked");
