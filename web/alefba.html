@@ -404,6 +404,7 @@ a.btn { text-decoration: none; }
 .read-cells .cell .pos { font-size: 0.85rem; font-weight: 600; }
 .read-cells .cell.lit { background: var(--saffron-soft, #fff3d6); border-color: var(--saffron); transform: translateY(-3px); }
 .read-answer .facts { margin-top: 10px; }
+.facts + .play { display: flex; margin: 14px auto 0; } /* (it sat flush under the boxes, pushed to the left) */
 .play { align-self: center; display: inline-flex; align-items: center; gap: 10px; border: 1px solid var(--lapis); color: var(--lapis-text); background: var(--lapis-soft); border-radius: 999px; padding: 10px 18px; cursor: pointer; font-weight: 600; }
 .play svg { width: 22px; height: 22px; }
 .play.big { padding: 16px 26px; font-size: 1.05rem; }
@@ -5090,7 +5091,15 @@ function buildLesson(lesson) {
   const front = [];
   if (later.letters && lesson.unit && lesson.unit.index === later.unit && lesson.letters) {
     const Ls = later.letters.map(g => BY_GLYPH[g]).filter(Boolean);
-    if (lesson.kind !== "meet") Ls.forEach(L => front.push({ type: "introLetter", L, audio: letterAudio(L) }, exNameLetter(L, lesson.letters), exTrace(L)));
+    // straight after the first lesson, the letters it left out make a short lesson of their own (about 2 minutes, not
+    // a 6-minute one): meet each, find it, trace it. This lesson's own cards come next, as the lesson after.
+    if (lesson.kind !== "meet" && Ls.length) {
+      const short = [];
+      Ls.forEach(L => short.push({ type: "introLetter", L, audio: letterAudio(L) }, exNameLetter(L, lesson.letters), exTrace(L)));
+      short.usedLater = true; short.laterOnly = true;
+      short.finishTitle = `${Ls.length} new letter${Ls.length === 1 ? "" : "s"}! You know ${lesson.unit.L.length} now.`;
+      return short;
+    }
     seq.usedLater = true; // a "meet" lesson again already has them all
   }
   if (later.words && lesson.kind === "words" && lesson.level && lesson.level.index === later.level && (lesson.level.id || null) === (later.pack || null)) {
@@ -5602,7 +5611,7 @@ function closeOverlay(id) {
 // queue is given for one-off practice (like writing a single letter from the Alphabet tab)
 function startLesson(lesson, queue, reviewName) {
   const q = queue || (lesson ? buildLesson(lesson) : buildReview());
-  R = { lesson, queue: q, pos: 0, mistakes: 0, graded: 0, requeued: 0, phase: "answer", built: [], missed: [], finish: false, reviewName: reviewName || "", later: q.later || null, usedLater: !!q.usedLater, finishTitle: q.finishTitle || null };
+  R = { lesson, queue: q, pos: 0, mistakes: 0, graded: 0, requeued: 0, phase: "answer", built: [], missed: [], finish: false, reviewName: reviewName || "", later: q.later || null, usedLater: !!q.usedLater, laterOnly: !!q.laterOnly, finishTitle: q.finishTitle || null };
   if (lesson && !lesson.practice) count("lesson_start");
   // A learner's very first lesson on the path: each card they reach is counted (first_new_3 = got to card 3 of the
   // "I'm new" first lesson), and finishing or tapping Leave, so the stats show where people stop. Packs and games aren't.
@@ -6123,12 +6132,15 @@ function showExercise() {
     return setMain("Continue", false, false);
   }
 }
+const RUN_SAY = { 3: "3 in a row! 🔥", 5: "5 in a row! ⚡", 8: "8 in a row! You're on fire 🔥", 12: "12 in a row! Unstoppable 🌟" };
 function afterAnswer(ok, ex, gaveUp) {
   record(ex.key, ok);
   R.graded++;
   R.phase = "result";
+  R.run = ok ? (R.run || 0) + 1 : 0; // right answers in a row
   const idk = $("idkBtn"); if (idk) idk.hidden = true;
   if (ok && ex.firstRead) { feedback("good", "You just read a Persian word! 🎉", ex.reveal); confetti(); chime(); }
+  else if (ok && RUN_SAY[R.run]) { feedback("good", RUN_SAY[R.run], ex.reveal); chime(); }
   else if (ok) feedback("good", ex.stage === "guided" ? pick(["You built it!", "Afarin! That's the word."]) : pick(["Correct!", "Well done!", "Afarin! That's right."]), ex.reveal);
   else {
     R.mistakes++;
@@ -6266,7 +6278,7 @@ function compareVoices(ex) {
   playClip(R.say.mine, () => { if (hasAudio(ex.audio)) speak(ex.audio); });
 }
 let MINE_URL = null;
-const APP_VERSION = "v181";
+const APP_VERSION = "v182";
 function openMicTest() {
   const wrap = el("div", "sheet-wrap"); wrap.id = "micTest";
   const sheet = el("div", "sheet"), box = el("div", "shell gutter"); sheet.append(box); wrap.append(sheet);
@@ -6428,7 +6440,7 @@ function tapMatch(b) {
 function mainAction() {
   if (!R) return;
   // (a second tap from the last card's Continue, a moment later, doesn't skip the finish screen into the next lesson)
-  if (R.finish && R.keepGoing) { if (Date.now() - R.finishAt < 800) return; const nx = R.keepGoing; count("cb_keep", true); closeLesson(); openLesson(nx); return; }
+  if (R.finish && R.keepGoing) { if (Date.now() - R.finishAt < 800) return; const nx = R.keepGoing; count(Object.values(S.done).filter(v => v === true).length <= 1 ? "cb_keep" : "keep_going", true); closeLesson(); openLesson(nx); return; }
   if (R.finish) return closeLesson();
   const ex = current();
   if (ex.type === "readWord" && R.readReveal) { const show = R.readReveal; R.readReveal = null; return show(); }
@@ -6439,13 +6451,23 @@ function mainAction() {
   if (R.pos >= R.queue.length) return finishLesson();
   showExercise();
 }
+// What the next lesson will be called: straight after the first lesson it's the letters that were left out
+function lessonName(ls) {
+  const later = S.later;
+  if (ls && later && later.letters && ls.unit && ls.unit.index === later.unit && ls.kind !== "meet" && ls.letters) {
+    const Ls = later.letters.map(g => BY_GLYPH[g]).filter(Boolean);
+    if (Ls.length) return Ls.length === 1 ? `Meet ${Ls[0][1]}` : `Meet ${Ls.slice(0, -1).map(L => L[1]).join(", ")} and ${Ls[Ls.length - 1][1]}`;
+  }
+  return ls ? ls.title : "";
+}
 // About how long a lesson takes: its cards at about 15 seconds each (the 8-card first lesson takes about 2 minutes)
 function lessonMinutes(ls) { let n = 12; try { n = buildLesson(ls).length; } catch (e) {} return Math.max(2, Math.round(n * 15 / 60)); }
 function finishLesson() {
   if (R.testOut) return finishTestOut();
   const practice = !!(R.lesson && R.lesson.practice);
   const firstTime = R.lesson && !practice && !S.done[R.lesson.id];
-  if (R.lesson && !practice) S.done[R.lesson.id] = true;
+  if (R.lesson && !practice && !R.laterOnly) S.done[R.lesson.id] = true; // (the short lesson of left-out letters: the lesson itself is still next)
+  if (R.laterOnly) S.laterDone = 1; // …but it counts as a lesson done, for what's offered after each one
   count(practice ? "practice_done" : R.game ? "game_done" : R.lesson ? "lesson_done" : "review_done");
   if (R.first) count(`first_${R.first.k}_done`);
   if (R.later) S.later = R.later; else if (R.usedLater) delete S.later; // the short first lesson's left-out letters or words: next time
@@ -6486,7 +6508,7 @@ function finishLesson() {
     }
     const nx = nextLesson();
     // started straight from the welcome, so nobody has said who's learning: ask now, after a lesson, not before
-    const doneSoFar = Object.values(S.done).filter(v => v === true).length;
+    const doneSoFar = Object.values(S.done).filter(v => v === true).length + (S.laterDone ? 1 : 0);
     const whoOpen = !!(R.lesson && WEB && whoUnknown() && !inClass() && doneSoFar <= 3);
     // Someone who passes over "who's learning?" after the first lesson was never offered the email or the home-screen icon:
     // the question took their place three times. So on the second lesson the turn goes to the email offer (the question
@@ -6524,10 +6546,11 @@ function finishLesson() {
   if (!practice) moveNudge(nextLesson()); // practice today: the reminder email moves to tomorrow
   if (!practice && (R.lesson || R.game)) celebrate(d); // confetti, a chime, and any new sticker or badge
   box.append(d);
-  // after the very first lesson, the big button goes straight on into the next one (not back to the list)
-  const nx1 = !practice && R.lesson && firstTime && Object.values(S.done).filter(v => v === true).length === 1 ? nextLesson() : null;
+  // after each of the first 3 lessons, the big button goes straight on into the next one (not back to the list)
+  const nx1 = !practice && R.lesson && (firstTime || R.laterOnly) && Object.values(S.done).filter(v => v === true).length <= 3 ? nextLesson() : null;
   R.keepGoing = nx1 && nx1.kind !== "talk" && !lessonLocked(nx1) ? nx1 : null; R.finishAt = Date.now();
-  if (R.keepGoing) setMain(`Keep going: ${R.keepGoing.title}, about ${lessonMinutes(R.keepGoing)} minutes`, true);
+  // the minutes only when it's short: a bigger number at this point puts people off (the lesson is the same either way)
+  if (R.keepGoing) { const m = lessonMinutes(R.keepGoing); setMain(`Keep going: ${lessonName(R.keepGoing)}${m <= 3 ? `, about ${m} minute${m === 1 ? "" : "s"}` : ""}`, true); }
   else setMain(practice ? "Back to the alphabet" : R.game ? "Back to games" : "Back to lessons", true);
   renderAll();
 }
@@ -9007,7 +9030,7 @@ function renderStats() {
   const nx = nextLesson();
   const btn = $("continueBtn");
   btn.innerHTML = ICON.go;
-  btn.append(document.createTextNode(nx ? `${Object.keys(S.done).length ? "Continue" : "Start"}: ${nx.kind === "talk" ? nx.title : `${nx.title}, ${nx.level ? nx.level.title : nx.unit.title}`}` : "Everything done! Review your words"));
+  btn.append(document.createTextNode(nx ? `${Object.keys(S.done).length ? "Continue" : "Start"}: ${nx.kind === "talk" ? nx.title : `${lessonName(nx)}, ${nx.level ? nx.level.title : nx.unit.title}`}` : "Everything done! Review your words"));
   btn.onclick = () => (nx ? openLesson(nx) : startLesson(null));
 }
 // ----- Alefba on the home screen -----
@@ -9022,7 +9045,7 @@ window.addEventListener("appinstalled", () => { INSTALL_EVT = null; renderLesson
 // What comes next, at the end of a lesson: its name and, for new letters, the letters themselves.
 function upNextCard(nx) {
   const c = el("div", "up-next"); c.id = "upNext";
-  c.append(el("span", "up-tag", "Up next"), el("b", null, nx.title));
+  c.append(el("span", "up-tag", "Up next"), el("b", null, lessonName(nx)));
   if (nx.kind === "meet" && nx.unit && nx.unit.letters) c.append(fa("div", "up-glyphs", Array.from(nx.unit.letters).join(" ")));
   c.append(el("span", "note", nx.level ? nx.level.title : nx.unit.title));
   return c;
@@ -9039,7 +9062,7 @@ function markNudgeAsked() { try { localStorage.setItem(NUDGE_KEY + "-asked", "1"
 function nudgeNext(nx) { // what the email says is next
   if (!nx) return { t: "Your next lesson" };
   const where = nx.level ? nx.level.title : nx.unit ? nx.unit.title : "";
-  return { t: nx.title + (where ? ` (${where})` : ""), fa: nx.kind === "meet" && nx.unit && nx.unit.letters ? Array.from(nx.unit.letters).join(" ") : "" };
+  return { t: lessonName(nx) + (where ? ` (${where})` : ""), fa: nx.kind === "meet" && nx.unit && nx.unit.letters ? Array.from(nx.unit.letters).join(" ") : "" };
 }
 function moveNudge(nx) {
   const n = nudgeInfo();
@@ -9398,7 +9421,7 @@ function inAppBrowser() {
 function comebackCard(nx) {
   S.prefs.comebackAsked = true; S.prefs.remindAsked = true; save(); markNudgeAsked(); count("comeback_show");
   const c = el("div", "plan-card comeback"); c.id = "comebackCard";
-  c.append(el("b", "cb-title", "See you tomorrow? 🔥"), el("p", "note", nx ? `Next up: ${nx.title}. A few minutes a day is how Persian sticks.` : "A few minutes a day is how Persian sticks."));
+  c.append(el("b", "cb-title", "See you tomorrow? 🔥"), el("p", "note", nx ? `Next up: ${lessonName(nx)}. A few minutes a day is how Persian sticks.` : "A few minutes a day is how Persian sticks."));
   // tomorrow, at about the time they finished (people tend to come back when they first practised)
   const now = new Date(), q = Math.round((now.getHours() * 60 + now.getMinutes()) / 15) * 15 % 1440;
   let hm = `${String(Math.floor(q / 60)).padStart(2, "0")}:${String(q % 60).padStart(2, "0")}`;
