@@ -44,7 +44,7 @@ with sync_playwright() as p:
     check("card 3 is reading بابا yourself: pick its sound, with a celebration", pg.evaluate("(() => { const e = R.queue[2]; return e.firstRead && e.glyph === 'بابا' && e.options[e.answer].t === 'bâbâ' && e.options.length === 3; })()"))
     check("then the listening questions, and the last word to read is âb", pg.evaluate("R.queue.slice(3, 5).every(e => e.listen)") and pg.evaluate("R.queue.filter(e => e.type === 'readWord').map(e => e.W.tr).join(',')") == "âb")
     check("it plays to the end", finish(pg))
-    check("the finish says they read their first words", "You just read your first Persian words!" in pg.inner_text("#exBox"))
+    check("the finish says they read 2 Persian words (not 'your first': it may not be)", "You just read 2 Persian words!" in pg.inner_text("#exBox") and "first Persian" not in pg.inner_text("#exBox"))
     check("the left-out letters wait for next time", pg.evaluate("JSON.stringify(S.later)") == json.dumps({"unit":0,"letters":["پ","ت","ث"]}, ensure_ascii=False, separators=(",",":")), pg.evaluate("JSON.stringify(S.later)"))
     check("the finish screen says what's next", pg.is_visible("#upNext") and "up next" in pg.inner_text("#upNext").lower())
     check("and asks about coming back first (not who's learning yet)", pg.is_visible("#comebackCard") and not pg.is_visible("#whoCard") and not pg.is_visible("#nudgeCard"))

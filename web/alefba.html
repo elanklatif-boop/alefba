@@ -2663,7 +2663,7 @@ const CHECK_TALK = {
 ALPHA_UNITS.forEach((u, ui) => {
   u.index = ui;
   u.L = Array.from(u.letters).map(g => BY_GLYPH[g]);
-  u.lessons = [["Meet the letters", "meet"], ["Shapes in words", "shapes"], ["Listen and review", "listen"], [ui ? "Read new words" : "Read your first words", "read"]]
+  u.lessons = [["Meet the letters", "meet"], ["Shapes in words", "shapes"], ["Listen and review", "listen"], [ui ? "Read new words" : "Read real words", "read"]]
     .map(([title, kind], k) => ({ id: `a${ui + 1}-${k + 1}`, title, kind, unit: u, letters: u.L }));
 });
 const UNIT_OF = {};
@@ -2673,7 +2673,7 @@ ALPHA_UNITS.forEach(u => u.L.forEach(L => (UNIT_OF[L[0]] = u)));
 // the ones that use this unit's new letters first; earlier readable words fill in when a unit has too few new ones.
 const readLetters = u => ALPHA_UNITS.slice(0, u.index + 1).map(x => x.letters).join("") + "آ";
 // (its own name: the balloon game's readWords(pool), added later with the same name, had replaced it, so the
-// "Read your first words" lesson at the end of every letter group stopped opening)
+// "Read real words" lesson at the end of every letter group stopped opening)
 function unitReadWords(u) {
   const known = readLetters(u);
   const ok = W => !/[\s\u200c\u064b-\u0652]/.test(W.fa) && !W.two && !W.fa.includes("خوا") && hasAudio(wordAudio(W)) && Array.from(W.fa).every(ch => known.includes(ch));
@@ -5132,7 +5132,7 @@ function tasterNew(lesson) {
     { type: "readWord", W: ab, audio: wordAudio(ab) },
   ];
   seq.later = { unit: lesson.unit.index, letters: lesson.letters.map(L => L[0]).filter(g => !"اب".includes(g)) };
-  seq.finishTitle = "You just read your first Persian words!";
+  seq.finishTitle = "You just read 2 Persian words!";
   return seq;
 }
 function tasterHeard(lesson) {
@@ -5847,7 +5847,7 @@ function showExercise() {
     const W = ex.W;
     const goal = el("div", "first-goal"); goal.id = "firstGoal";
     goal.append(el("span", "goal-lead", "In 30 seconds you'll read this word yourself"));
-    box.append(el("span", "ex-tag", "Your first Persian word"), goal);
+    box.append(el("span", "ex-tag", "Your first lesson"), goal);
     const word = fa("div", "glyph word first-word tap-glyph", ""); word.id = "firstWordGlyph";
     Array.from(W.fa).forEach(ch => word.append(ch === "ا" ? el("span", "hl", ch) : document.createTextNode(ch)));
     const hint = el("p", "tap-hint", "👆 Tap the word to hear it"); hint.id = "firstTapHint";
@@ -6128,7 +6128,7 @@ function afterAnswer(ok, ex, gaveUp) {
   R.graded++;
   R.phase = "result";
   const idk = $("idkBtn"); if (idk) idk.hidden = true;
-  if (ok && ex.firstRead) { feedback("good", "You just read your first Persian word! 🎉", ex.reveal); confetti(); chime(); }
+  if (ok && ex.firstRead) { feedback("good", "You just read a Persian word! 🎉", ex.reveal); confetti(); chime(); }
   else if (ok) feedback("good", ex.stage === "guided" ? pick(["You built it!", "Afarin! That's the word."]) : pick(["Correct!", "Well done!", "Afarin! That's right."]), ex.reveal);
   else {
     R.mistakes++;
@@ -6266,7 +6266,7 @@ function compareVoices(ex) {
   playClip(R.say.mine, () => { if (hasAudio(ex.audio)) speak(ex.audio); });
 }
 let MINE_URL = null;
-const APP_VERSION = "v180";
+const APP_VERSION = "v181";
 function openMicTest() {
   const wrap = el("div", "sheet-wrap"); wrap.id = "micTest";
   const sheet = el("div", "sheet"), box = el("div", "shell gutter"); sheet.append(box); wrap.append(sheet);
@@ -8392,7 +8392,7 @@ function renderOB() {
     main.append(el("h2", "ob-title", "Do you already speak some Persian?"), el("p", "ob-sub", "So your first lesson fits you. It takes about 2 minutes."));
     const list = el("div", "choice-list");
     list.append(choiceButton("Yes, a little or a lot", "You'll start with words you may have heard, like bâbâ and mâmân.", false, () => startFirst("heard"), "obfirst-yes"));
-    list.append(choiceButton("No, I'm new to Persian", "You'll learn two letters and read your first words.", false, () => startFirst("new"), "obfirst-no"));
+    list.append(choiceButton("No, I'm new to Persian", "You'll learn two letters and read two real words.", false, () => startFirst("new"), "obfirst-no"));
     main.append(list);
     next.hidden = true;
   } else if (st === "who") {

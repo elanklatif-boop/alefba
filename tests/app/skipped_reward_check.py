@@ -60,7 +60,7 @@ with sync_playwright() as p:
     check("a Level 1 words lesson finishes", finish(pg))
     check("now the Level 1 sticker comes, with the share button", "Level 1 sticker" in pg.inner_text("body") and pg.is_visible("#shareBtn"))
     check("but not Level 2's, still only skipped", "Level 2 sticker" not in pg.inner_text("body"))
-    # every letter group's last lesson ("Read your first words", "Read new words") builds: a game's function with the
+    # every letter group's last lesson ("Read real words", "Read new words") builds: a game's function with the
     # same name had replaced the one it uses, so it stopped opening
     built = pg.evaluate("ALPHA_UNITS.map(u => { try { return buildLesson(u.lessons[3]).length; } catch (e) { return String(e); } })")
     check(f"every letter group's reading lesson opens ({built})", all(isinstance(n, int) and n >= 8 for n in built), built)
