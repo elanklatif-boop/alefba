@@ -1261,6 +1261,8 @@ canvas.trace { display: block; width: 100%; height: 100%; touch-action: none; cu
 .bc .pic { font-size: 3.1em; line-height: 1.1; }
 .bc .w { font-family: var(--font-fa); font-size: 1.8em; line-height: 1.3; }
 .bc .w.long { font-size: 1.35em; }
+.bc .w.saying { font-size: 1.4em; line-height: 1.3; padding: 0 0.2em; }
+.bc .w.longer { font-size: 1.05em; } /* one long word that can't wrap, like chahârshanbe-suri */
 .bc .w.small { font-size: 1.05em; color: #5a7282; }
 .bc.free { font-size: 2.4em; background: #fff6df; border-color: #e7c983; }
 .bingo-rule { margin: 0; color: #5a7282; font-size: 0.95em; text-align: center; }
@@ -3104,6 +3106,9 @@ const balloonRead = () => !!(S.prefs && S.prefs.balloonRead);
 const plainFa = s => Z(s).replace(/[\u200c\s!?.،؟]/g, "");
 // words for Read it: one word (not a phrase), short enough for a balloon, with a sound, one per spelling
 function readWords(pool) { const seen = new Set(); return shuffle(pool.filter(W => W.fa && !/\s/.test(Z(W.fa).trim()) && plainFa(W.fa).length <= 8 && hasAudio(wordAudio(W)) && !seen.has(plainFa(W.fa)) && seen.add(plainFa(W.fa)))); }
+// words for bingo's Read it: sayings too (dastet dard nakone, khaste nabâshi), as long as they fit in a square and have a
+// sound. Bingo used to take the balloon game's words, one word only, so the sayings never made it onto a card.
+function bingoReadWords(pool) { const seen = new Set(); return shuffle(pool.filter(W => W.fa && plainFa(W.fa).length <= 14 && hasAudio(wordAudio(W)) && !seen.has(plainFa(W.fa)) && seen.add(plainFa(W.fa)))); }
 // wrong answers that look and sound like the right one: letters in common, the same first or last letter, a similar length
 function lookAlikes(W, pool, n) {
   const a = plainFa(W.fa), A = new Set(a);
@@ -4822,7 +4827,8 @@ function renderGamesTab() {
   const list = el("div", "topic-list");
   const name = () => (GAME_KIND === "memory" ? "Memory game" : GAME_KIND === "bingo" ? "Bingo" : reading ? "Balloon game, Read it" : "Balloon game");
   const least = GAME_KIND === "bingo" ? BINGO_SQUARES : GAME_PAIRS; // a bingo card needs 8 words
-  const known = reading ? readWords(WORDS.filter(knowsWord)) : knownPicWords();
+  const readPool = pool => (GAME_KIND === "bingo" ? bingoReadWords(pool) : readWords(pool));
+  const known = reading ? readPool(WORDS.filter(knowsWord)) : knownPicWords();
   if (known.length >= least) {
     const b = el("button", "topic"); b.type = "button"; b.id = "gw-known";
     b.append(el("span", "step-emoji game-row-pic", "⭐"));
@@ -4831,19 +4837,26 @@ function renderGamesTab() {
     list.append(b);
   }
   LEVELS.forEach(lv => {
-    const n = reading ? readWords(lv.words).length : gameWords(lv).length; if (n < least) return;
+    let n = reading ? readPool(lv.words).length : gameWords(lv).length, asRead = false;
+    // sayings have no pictures: in Pictures, bingo still lists them, and plays them as Read it
+    if (n < least && !reading && GAME_KIND === "bingo" && bingoReadWords(lv.words).length >= least) { n = bingoReadWords(lv.words).length; asRead = true; }
+    if (n < least) return;
     const locked = lessonLocked(lv.lessons[0]);
     const b = el("button", "topic" + (locked ? " locked" : "")); b.type = "button"; b.id = "gw-" + (lv.index + 1);
     if (locked) b.insertAdjacentHTML("beforeend", ICON.lock); else b.append(el("span", "step-emoji game-row-pic", stickerOf(lv)));
-    const t = el("span", "topic-text"); t.append(el("b", null, `Level ${lv.index + 1}: ${lv.title}`), el("span", "note", locked ? "Comes with a plan" : `${n} words ${reading ? "to read" : "with pictures"}`)); b.append(t);
-    b.addEventListener("click", () => (locked ? openLocked(lv.lessons[0]) : startGame(GAME_KIND, lv.words, GAME_KIND === "bingo" ? `Level ${lv.index + 1}: ${lv.title}` : `${name()}: Level ${lv.index + 1}`)));
+    const t = el("span", "topic-text"); t.append(el("b", null, `Level ${lv.index + 1}: ${lv.title}`), el("span", "note", locked ? "Comes with a plan" : asRead ? `${n} words and sayings, no pictures: plays as Read it` : `${n} words ${reading ? "to read" : "with pictures"}`)); b.append(t);
+    b.addEventListener("click", () => {
+      if (locked) return openLocked(lv.lessons[0]);
+      if (asRead) { S.prefs.balloonRead = true; save(); }
+      startGame(GAME_KIND, lv.words, GAME_KIND === "bingo" ? `Level ${lv.index + 1}: ${lv.title}` : `${name()}: Level ${lv.index + 1}`);
+    });
     list.append(b);
   });
   SEASON_PACKS.forEach(lv => { // free for everyone
     const b = el("button", "topic"); b.type = "button"; b.id = "gw-" + lv.id;
     b.append(el("span", "step-emoji game-row-pic", lv.pic));
     const tg = lv.lessons.find(l => l.kind === "taarof"); // the Taarof pack's own game, in place of memory and balloons
-    const t = el("span", "topic-text"); t.append(el("b", null, tg ? "The taarof game" : lv.title), el("span", "note", tg ? "Six everyday scenes: what do you say? · free for everyone" : `${reading ? readWords(lv.words).length + " words to read" : gameWords(lv).length + " words with pictures"} · free for everyone`)); b.append(t);
+    const t = el("span", "topic-text"); t.append(el("b", null, tg ? "The taarof game" : lv.title), el("span", "note", tg ? "Six everyday scenes: what do you say? · free for everyone" : `${reading ? readPool(lv.words).length + " words to read" : gameWords(lv).length + " words with pictures"} · free for everyone`)); b.append(t);
     b.addEventListener("click", () => (tg ? openLesson(tg) : startGame(GAME_KIND, lv.words, GAME_KIND === "bingo" ? lv.title : `${name()}: ${lv.title}`)));
     list.append(b);
     const rl = lv.lessons.find(l => l.kind === "rally"); // and the arcade one
@@ -6295,7 +6308,7 @@ function compareVoices(ex) {
   playClip(R.say.mine, () => { if (hasAudio(ex.audio)) speak(ex.audio); });
 }
 let MINE_URL = null;
-const APP_VERSION = "v183";
+const APP_VERSION = "v184";
 function openMicTest() {
   const wrap = el("div", "sheet-wrap"); wrap.id = "micTest";
   const sheet = el("div", "sheet"), box = el("div", "shell gutter"); sheet.append(box); wrap.append(sheet);
@@ -10058,9 +10071,9 @@ function bingoCardWords(k) {
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a.slice(0, BINGO_SQUARES);
 }
-const bingoWordHtml = W => (BINGO.read ? `<span class="w${plainFa(W.fa).length >= 6 ? " long" : ""}" lang="fa">${escX(Z(W.fa))}</span>` : `<span class="pic">${picOf(W)}</span><span class="w small" lang="fa">${escX(Z(W.fa))}</span>`);
+const bingoWordHtml = W => (BINGO.read ? `<span class="w${/\s/.test(Z(W.fa).trim()) ? " saying" : plainFa(W.fa).length >= 10 ? " longer" : plainFa(W.fa).length >= 6 ? " long" : ""}" lang="fa">${escX(Z(W.fa))}</span>` : `<span class="pic">${picOf(W)}</span><span class="w small" lang="fa">${escX(Z(W.fa))}</span>`);
 function bingoCardHtml(k) {
-  const head = `<div class="bingo-head"><b>Alefba Bingo</b><span>${escX(BINGO.name)}</span><span class="num">Card ${k + 1} · Game ${bingoCode(BINGO.read, BINGO.seed)}</span><span class="sheet-name">Name: ____________</span></div>`;
+  const head = `<div class="bingo-head"><b>Alefba Bingo</b><span>${escX(BINGO.name)}</span><span class="num">Card ${k + 1} · Game ${bingoCode(BINGO.read, BINGO.seed, BINGO.oldRead)}</span><span class="sheet-name">Name: ____________</span></div>`;
   if (BINGO.blank) { // the children fill the squares in themselves, from the words at the top
     const words = BINGO.pool.map(W => `<span lang="fa">${escX(Z(W.fa))}${BINGO.read ? "" : `<span class="pic">${picOf(W)}</span>`}</span>`).join("");
     const cells = Array.from({ length: 9 }, (_, i) => (i === 4 ? '<div class="bc free">⭐</div>' : '<div class="bc blank"></div>')).join("");
@@ -10093,17 +10106,18 @@ function bingoPages(n) {
 // every card, and the cards a device printed are remembered for that level: so calling the words and checking a card
 // on the screen always match the paper, even if the way to play was switched since, or it's another device.
 const BINGO_SEEDS = 36 ** 4;
-const bingoCode = (read, seed) => (read ? "R" : "P") + seed.toString(36).toUpperCase().padStart(4, "0");
-function bingoParse(code) { const m = /^([RP])([0-9A-Z]{4})$/.exec(String(code || "").trim().toUpperCase().replace(/[\s-]/g, "")); return m ? { read: m[1] === "R", seed: parseInt(m[2], 36) } : null; }
-function bingoUse(read, seed) {
-  const words = (read ? readWords(BINGO.levelPool) : picWords(BINGO.levelPool)).slice().sort((a, b) => (a.tr < b.tr ? -1 : a.tr > b.tr ? 1 : 0));
-  Object.assign(BINGO, { read, seed, pool: words, order: [], at: -1, check: null });
+// S is Read it with the sayings (every new game); R is the old Read it without them, kept so cards printed before still match.
+const bingoCode = (read, seed, oldRead) => (read ? (oldRead ? "R" : "S") : "P") + seed.toString(36).toUpperCase().padStart(4, "0");
+function bingoParse(code) { const m = /^([RPS])([0-9A-Z]{4})$/.exec(String(code || "").trim().toUpperCase().replace(/[\s-]/g, "")); return m ? { read: m[1] !== "P", oldRead: m[1] === "R", seed: parseInt(m[2], 36) } : null; }
+function bingoUse(read, seed, oldRead) {
+  const words = (read ? (oldRead ? readWords : bingoReadWords)(BINGO.levelPool) : picWords(BINGO.levelPool)).slice().sort((a, b) => (a.tr < b.tr ? -1 : a.tr > b.tr ? 1 : 0));
+  Object.assign(BINGO, { read, seed, oldRead: !!(read && oldRead), pool: words, order: [], at: -1, check: null });
 }
 function bingoPrinted() { const all = (S.prefs && S.prefs.bingoPrinted) || {}, p = all[BINGO.name]; return p && Date.now() - p.at < 180 * 864e5 && bingoParse(p.code) ? p : null; }
 function openBingo(levelPool, name) {
   Object.assign(BINGO, { levelPool, name, counted: false, blank: false, fromPrint: null });
   const p = bingoPrinted(), c = p && bingoParse(p.code);
-  if (c) { bingoUse(c.read, c.seed); Object.assign(BINGO, { fromPrint: p, blank: !!p.blank, n: p.n || BINGO.n }); }
+  if (c) { bingoUse(c.read, c.seed, c.oldRead); Object.assign(BINGO, { fromPrint: p, blank: !!p.blank, n: p.n || BINGO.n }); }
   else bingoUse(balloonRead(), Math.floor(Math.random() * BINGO_SEEDS));
   $("bingoTitle").textContent = "Bingo: " + name;
   openOverlay("bingo"); renderBingo();
@@ -10147,7 +10161,7 @@ function renderBingo() {
     count("bingo_print"); $("printSheets").innerHTML = bingoPages(BINGO.n);
     // remember these cards for this level, so the game played later matches the paper
     const all = S.prefs.bingoPrinted = S.prefs.bingoPrinted || {};
-    all[BINGO.name] = { code: bingoCode(BINGO.read, BINGO.seed), n: BINGO.n, blank: BINGO.blank, at: Date.now() };
+    all[BINGO.name] = { code: bingoCode(BINGO.read, BINGO.seed, BINGO.oldRead), n: BINGO.n, blank: BINGO.blank, at: Date.now() };
     const keep = Object.entries(all).sort((a, b) => b[1].at - a[1].at).slice(0, 12); S.prefs.bingoPrinted = Object.fromEntries(keep);
     BINGO.fromPrint = S.prefs.bingoPrinted[BINGO.name]; save();
     try { window.print(); } catch (e) {}
@@ -10160,16 +10174,16 @@ function renderBingo() {
   const codeRow = el("details", "bingo-code"); codeRow.id = "bingoCodeBox";
   codeRow.append(el("summary", null, "Printed the cards on another device? Type the game code"));
   const cf = el("form", "bingo-row"); cf.noValidate = true;
-  const ci = el("input", "text-input"); ci.id = "bingoCodeInput"; ci.placeholder = "e.g. R7K3P"; ci.autocomplete = "off"; ci.maxLength = 8;
+  const ci = el("input", "text-input"); ci.id = "bingoCodeInput"; ci.placeholder = "e.g. S7K3P"; ci.autocomplete = "off"; ci.maxLength = 8;
   const cb = el("button", "btn quiet", "Use these cards"); cb.type = "submit"; cb.id = "bingoCodeGo";
   const ce = el("p", "gate-err"); ce.hidden = true; ce.id = "bingoCodeErr";
   cf.append(ci, cb); codeRow.append(cf, ce);
   cf.addEventListener("submit", e => {
     e.preventDefault(); const c = bingoParse(ci.value);
     if (!c) { ce.hidden = false; ce.textContent = "That doesn't look like a game code. It's on every card, after the card number, e.g. Game R7K3P."; return; }
-    bingoUse(c.read, c.seed);
+    bingoUse(c.read, c.seed, c.oldRead);
     const all = S.prefs.bingoPrinted = S.prefs.bingoPrinted || {};
-    all[BINGO.name] = { code: bingoCode(c.read, c.seed), n: BINGO.n, blank: false, at: Date.now() }; BINGO.fromPrint = all[BINGO.name]; save();
+    all[BINGO.name] = { code: bingoCode(c.read, c.seed, c.oldRead), n: BINGO.n, blank: false, at: Date.now() }; BINGO.fromPrint = all[BINGO.name]; save();
     renderBingo();
   });
   m.append(codeRow);

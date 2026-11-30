@@ -22,7 +22,7 @@ with sync_playwright() as p:
     words = pg.evaluate("BINGO.pool.map(W => W.tr)")
     check("Level 5 in Read it has havâ and âsemân", "havâ" in words and "âsemân" in words, words)
     code = pg.evaluate("bingoCode(BINGO.read, BINGO.seed)"); cards = pg.evaluate(CARDS)
-    check("the game code is R and 4 letters or digits", len(code) == 5 and code[0] == "R", code)
+    check("the game code is S (Read it, with the sayings) and 4 letters or digits", len(code) == 5 and code[0] == "S", code)
     pg.click("#bingoPrint"); pg.wait_for_timeout(300)
     check("printing remembers the cards for this level", pg.evaluate("S.prefs.bingoPrinted[BINGO.name].code") == code)
     check("and the screen says these are the printed cards", pg.is_visible("#bingoFromPrint") and code in pg.inner_text("#bingoFromPrint"))
