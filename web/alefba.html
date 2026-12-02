@@ -6308,7 +6308,7 @@ function compareVoices(ex) {
   playClip(R.say.mine, () => { if (hasAudio(ex.audio)) speak(ex.audio); });
 }
 let MINE_URL = null;
-const APP_VERSION = "v184";
+const APP_VERSION = "v185";
 function openMicTest() {
   const wrap = el("div", "sheet-wrap"); wrap.id = "micTest";
   const sheet = el("div", "sheet"), box = el("div", "shell gutter"); sheet.append(box); wrap.append(sheet);
@@ -9479,9 +9479,18 @@ function comebackCard(nx) {
     main.textContent = `📅 Remind me tomorrow at ${hm12(hm)}`;
     other.textContent = apple ? "Use Google Calendar instead" : "Use another calendar app";
   };
-  const chose = () => {
+  // The calendar only saves it once they tap Add on the calendar screen that opens, so don't say "added" yet: say what
+  // to tap, and keep a way to open it again (or the email) in case that screen was closed or never showed.
+  const chose = e => {
     S.prefs.remindOnce = hm; save(); count("cal_on"); count("cb_cal");
-    setTimeout(() => c.replaceChildren(el("b", "cb-title", "Reminder added. See you tomorrow! 🔥"), el("p", "note", `Tomorrow at ${hm12(hm)}. Want one every day? Add it in the Review tab.`)), 300);
+    const used = e && e.currentTarget, again = document.createElement("a");
+    again.className = "btn quiet wide"; again.id = "comebackCalAgain"; again.textContent = "📅 Open the calendar again"; again.href = used ? used.href : main.href;
+    if (used && used.target) { again.target = used.target; again.rel = "noopener"; }
+    if (used && used.download) again.download = used.download;
+    setTimeout(() => {
+      c.replaceChildren(el("b", "cb-title", "Almost done: tap Add 📅"), el("p", "note", `Your calendar opens with tomorrow's reminder (${hm12(hm)}). Tap Add there to save it.`), again);
+      if (em && !inApp) { em.textContent = "✉️ It didn't open? Email me tomorrow"; c.append(em); }
+    }, 300);
   };
   main.addEventListener("click", chose); other.addEventListener("click", chose);
   const time = document.createElement("input"); time.type = "time"; time.className = "remind-time"; time.id = "comebackTime"; time.value = hm; time.hidden = true;
