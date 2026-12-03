@@ -351,6 +351,7 @@ a.btn { text-decoration: none; }
 .ov-body { flex: 1; overflow-y: auto; }
 .ov-foot { border-top: 1px solid var(--line); background: var(--surface); padding-bottom: env(safe-area-inset-bottom, 0px); }
 .foot-row { padding-block: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.foot-row .foot-link { align-self: center; margin-top: -4px; padding: 2px 10px; }
 
 /* lesson exercises */
 .ex { padding-block: 18px 26px; display: flex; flex-direction: column; gap: 16px; }
@@ -1411,6 +1412,7 @@ canvas.trace { display: block; width: 100%; height: 100%; touch-action: none; cu
   <div class="ov-foot"><div class="shell gutter foot-row">
     <div class="feedback" id="feedback" hidden></div>
     <button class="btn primary wide" id="mainBtn">Continue</button>
+    <button class="link-btn foot-link" id="seeAllLessons" type="button" hidden>See all lessons</button>
   </div></div>
 </div>
 
@@ -5642,7 +5644,7 @@ function startLesson(lesson, queue, reviewName) {
 }
 const current = () => R.queue[R.pos];
 const FIRST_CARDS = 12; // cards counted in a first lesson (the server takes first_new_1 to first_new_12, and the same for heard and other)
-function setMain(label, enabled, visible = true) { const b = $("mainBtn"); b.textContent = label; b.disabled = !enabled; b.hidden = !visible; }
+function setMain(label, enabled, visible = true) { const b = $("mainBtn"); b.textContent = label; b.disabled = !enabled; b.hidden = !visible; const a = $("seeAllLessons"); if (a) a.hidden = true; }
 // parts alternate: Persian, English, Persian, English...
 function mixed(parts, cls) {
   const s = el("span", cls || null);
@@ -6308,7 +6310,7 @@ function compareVoices(ex) {
   playClip(R.say.mine, () => { if (hasAudio(ex.audio)) speak(ex.audio); });
 }
 let MINE_URL = null;
-const APP_VERSION = "v186";
+const APP_VERSION = "v187";
 function openMicTest() {
   const wrap = el("div", "sheet-wrap"); wrap.id = "micTest";
   const sheet = el("div", "sheet"), box = el("div", "shell gutter"); sheet.append(box); wrap.append(sheet);
@@ -6581,15 +6583,13 @@ function finishLesson() {
   R.keepGoing = nx1 && nx1.kind !== "talk" && !lessonLocked(nx1) ? nx1 : null; R.finishAt = Date.now();
   // the minutes only when it's short: a bigger number at this point puts people off (the lesson is the same either way)
   if (R.keepGoing) { const m = lessonMinutes(R.keepGoing); setMain(`Keep going: ${lessonName(R.keepGoing)}${m <= 3 ? `, about ${m} minute${m === 1 ? "" : "s"}` : ""}`, true); }
-  // the big button goes on into the next lesson here, so a small link goes back to the list, to see everything there is
-  if (R.keepGoing) {
-    const all = el("button", "link-btn", "See all lessons"); all.type = "button"; all.id = "seeAllLessons";
-    all.addEventListener("click", () => { count("see_all", true); closeLesson(); if (isLittle()) openLittle(); else showView("lessons"); });
-    const up = d.querySelector("#upNext"); if (up) up.after(all); else d.append(all);
-  }
+  // the big button goes on into the next lesson here, so a small link under it goes back to the list, to see
+  // everything there is. It sits in the bottom bar, so it shows without scrolling even when the screen is long.
+  if (R.keepGoing) $("seeAllLessons").hidden = false;
   else setMain(practice ? "Back to the alphabet" : R.game ? "Back to games" : "Back to lessons", true);
   renderAll();
 }
+$("seeAllLessons").addEventListener("click", () => { count("see_all", true); closeLesson(); if (isLittle()) openLittle(); else showView("lessons"); });
 let AFTER_LINK = null; // a game opened straight from a link (learnalefba.com/taarof): what to show once it closes
 function closeLesson() { if (R && R.say && R.say.rec) { try { R.say.rec.stop(); } catch (e) {} } stopSound(); closeOverlay("lesson"); $("quitSheet").hidden = true; R = null; renderAll(); if (AFTER_LINK) { const f = AFTER_LINK; AFTER_LINK = null; f(); } } // a recording in progress is stopped, so the microphone switches off
 

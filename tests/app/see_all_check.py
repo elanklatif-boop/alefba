@@ -35,7 +35,10 @@ with sync_playwright() as p:
     check("the first lesson finishes", finish(pg))
     if pg.is_visible("#comebackNo"): pg.click("#comebackNo")
     check("the big button goes on into the next lesson", "Keep going" in pg.inner_text("#mainBtn"), pg.inner_text("#mainBtn"))
-    check("and a See all lessons link is there, just under Up next", pg.is_visible("#seeAllLessons") and pg.evaluate("document.getElementById('upNext') ? document.getElementById('upNext').nextElementSibling.id === 'seeAllLessons' : true"))
+    check("and a See all lessons link is there, in the bottom bar under the big button (no scrolling needed)", pg.is_visible("#seeAllLessons") and pg.evaluate("document.getElementById('seeAllLessons').closest('.ov-foot') !== null") and pg.evaluate("(() => { const r = document.getElementById('seeAllLessons').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; })()"))
+    # lesson 2 (Keep going): the link is there too, even with Who's learning? making the screen long
+    pg.wait_for_timeout(900); pg.click("#mainBtn"); pg.wait_for_timeout(700); finish(pg); pg.wait_for_timeout(300)
+    check("after lesson 2 too, visible without scrolling", "Keep going" in pg.inner_text("#mainBtn") and pg.is_visible("#seeAllLessons") and pg.evaluate("(() => { const r = document.getElementById('seeAllLessons').getBoundingClientRect(); return r.bottom <= innerHeight && r.top >= 0; })()"), pg.inner_text("#mainBtn"))
     pg.click("#seeAllLessons"); pg.wait_for_timeout(700)
     check("it closes the lesson and shows the list of lessons", pg.evaluate("!R") and pg.is_visible("#view-lessons"), pg.evaluate("[...document.querySelectorAll('[id^=view-]')].filter(v => !v.hidden).map(v => v.id)"))
     pg.wait_for_timeout(1500)
@@ -43,6 +46,7 @@ with sync_playwright() as p:
     # later on, the big button already goes back to the list: no extra link
     pg.evaluate("for (const l of LESSONS.slice(0, 6)) S.done[l.id] = true; save()")
     pg.evaluate("startLesson(LESSONS[6])"); pg.wait_for_timeout(300)
+    check("not shown during a lesson", not pg.is_visible("#seeAllLessons"))
     finish(pg)
     check("after the first few lessons, no link (the big button says Back to lessons)", "Back to lessons" in pg.inner_text("#mainBtn") and not pg.is_visible("#seeAllLessons"), pg.inner_text("#mainBtn"))
     check("no page errors", not errs, errs)
