@@ -70,6 +70,24 @@ h1 { margin: 0; font-family: var(--font-head); font-weight: 600; font-size: clam
 .cover .s { position: absolute; bottom: 28px; font-family: var(--font-fa); font-size: .95rem; color: rgba(255,255,255,.8); direction: rtl; }
 .book:hover .cover { transform: rotateY(-8deg); }
 .book.opening .cover { transform: rotateY(-75deg); }
+/* opening: the book glows brighter and trembles while the music builds, then opens as the fâl lands */
+.book.building .cover { animation: glowup 2s ease-in forwards; }
+@media (prefers-reduced-motion: no-preference) { .book.building { animation: tremble 2s ease-in forwards; } }
+@keyframes glowup { to { box-shadow: inset 10px 0 0 rgba(0,0,0,.22), 0 18px 40px rgba(0,0,0,.45), 0 0 70px 18px rgba(242,178,60,.75); } }
+@keyframes tremble { 0%, 30% { transform: none; } 40% { transform: rotate(-1deg) scale(1.01); } 50% { transform: rotate(1deg) scale(1.02); } 60% { transform: rotate(-1.5deg) scale(1.03); } 70% { transform: rotate(1.5deg) scale(1.04); } 80% { transform: rotate(-2deg) scale(1.05); } 90% { transform: rotate(2deg) scale(1.06); } 100% { transform: scale(1.06); } }
+.say.speaking b { color: var(--saffron); text-shadow: 0 0 18px rgba(242,178,60,.55); transition: color .3s, text-shadow .3s; }
+/* "Tap to begin": browsers only play sound after a tap, so the page opens on this */
+.begin { position: fixed; inset: 0; z-index: 10; border: 0; width: 100%; margin: 0; cursor: pointer; color: #fff; font: inherit; text-align: center;
+  background: radial-gradient(120% 80% at 50% 20%, var(--night-2), var(--night) 70%); display: grid; place-content: center; gap: 14px; padding: 24px; transition: opacity .45s; }
+.begin::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .6;
+  background-image: radial-gradient(1.5px 1.5px at 14% 20%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 30% 70%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 76% 14%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 86% 58%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 50% 40%, #fff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 8% 86%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 92% 88%, #fff 50%, transparent 51%); }
+.begin .sp { font-size: 3.4rem; line-height: 1; }
+.begin .w { font-family: var(--font-head); font-weight: 600; font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1.15; }
+.begin .go { justify-self: center; margin-top: 10px; background: var(--saffron); color: var(--saffron-ink); font-weight: 700; font-size: 1.15rem; border-radius: 999px; padding: 14px 32px; }
+.begin .snd { color: var(--night-muted); font-size: .95rem; }
+.begin.gone { opacity: 0; pointer-events: none; }
+.begin:focus-visible .go { outline: 3px solid #fff; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) { .begin .sp { animation: twinkle 1.6s ease-in-out infinite; } @keyframes twinkle { 50% { transform: scale(1.12) rotate(8deg); opacity: .8; } } }
 .tap { margin: 0; font-weight: 600; color: var(--saffron); }
 @media (prefers-reduced-motion: no-preference) {
   .tap { animation: pulse 1.8s ease-in-out infinite; }
@@ -110,6 +128,16 @@ h2 { margin: 0 0 6px; font-family: var(--font-head); font-weight: 600; font-size
 .play:focus-visible { outline: 3px solid var(--turq); outline-offset: 2px; }
 .play.on { border-color: var(--turq); background: var(--turq-soft); }
 .word.two { grid-column: 1 / -1; }
+/* the five words sit under the fâl, inside the night band */
+.words-night { width: 100%; max-width: 40rem; text-align: left; margin-top: 10px; }
+.words-night h2 { color: #fff; }
+.words-night .sub { color: var(--night-muted); }
+.night .word, .night .way { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.18); color: #fff; }
+.night .way.said { background: rgba(59,191,186,.16); border-color: #3bbfba; }
+.night .word .en, .night .way small { color: var(--night-muted); }
+.night .play { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.3); color: #fff; }
+.night .play.on, .night .play:hover { border-color: #3bbfba; background: rgba(59,191,186,.2); }
+.night .rv { color: #3bbfba; }
 .ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 6px; }
 .way { border: 1.5px solid var(--line); border-radius: 14px; padding: 8px; display: grid; gap: 0; justify-items: center; }
 .way small { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
@@ -134,7 +162,7 @@ footer { color: var(--muted); font-size: .9rem; text-align: center; }
 footer p { margin: 0 0 6px; }
 
 /* Show it big: the fâl alone, large, for a classroom screen */
-body.big main, body.big .top, body.big h1, body.big .lead, body.big .eyebrow, body.big .bigbtn { display: none !important; }
+body.big main, body.big #wordsSec, body.big .top, body.big h1, body.big .lead, body.big .eyebrow, body.big .bigbtn { display: none !important; }
 body.big .night { min-height: 100vh; }
 body.big .night .wrap { max-width: 1200px; padding-block: 28px; min-height: 100vh; align-content: center; }
 body.big .fal { max-width: 1100px; padding: 34px 40px; gap: 18px; }
@@ -182,6 +210,11 @@ body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
           <span class="note-saved" id="saved" hidden>Saved</span>
         </div>
       </section>
+      <section class="words-night" id="wordsSec" aria-labelledby="wordsH" hidden>
+        <h2 id="wordsH">Yalda night in 5 words</h2>
+        <p class="sub">What's on the table, and what everyone's waiting for. Tap to hear each one.</p>
+        <div class="words" id="words"></div>
+      </section>
       <button class="pill-link bigbtn" type="button" id="bigBtn">For a class: show it big</button>
     </div>
   </div>
@@ -190,12 +223,6 @@ body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
 
 <main>
   <div class="wrap">
-    <section aria-labelledby="wordsH">
-      <h2 id="wordsH">Yalda night in 5 words</h2>
-      <p class="sub">What's on the table, and what everyone's waiting for. Tap to hear each one.</p>
-      <div class="words" id="words"></div>
-    </section>
-
     <section aria-labelledby="classH">
       <h2 id="classH">For your class or Yalda party</h2>
       <p class="sub">Free, with nothing to set up and no sign-up.</p>
@@ -217,7 +244,7 @@ body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
     <section class="about" aria-labelledby="homeH">
       <h2 id="homeH">How to use this page on Yalda night</h2>
       <p>At home, pass the phone or laptop around the table. Each person closes their eyes, makes a wish, and taps the book of Hafez. Their fâl appears in Persian, with how to say it in Finglish and a simple meaning in English, so children and grandparents can read it together. Then send the picture of the fâl to family who can't be there.</p>
-      <p>Before or after, learn the five Yalda words above with your children: tap each one to hear it, then find them on the table.</p>
+      <p>Before or after, learn the five Yalda words under your fâl with your children: tap each one to hear it, then find them on the table.</p>
     </section>
 
     <section class="about" aria-labelledby="teachH">
@@ -273,6 +300,11 @@ body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
     if (btn) { btn.classList.add("on"); audio.addEventListener("ended", function () { btn.classList.remove("on"); }); }
     audio.play().catch(function () { if (btn) btn.classList.remove("on"); });
   }
+  // the page's own sounds: a sparkle and Grandma's line when it begins, and music that builds as the book opens
+  var SFX = {}; ["yalda_sparkle.mp3", "yalda_hafez.mp3", "yalda_open.mp3"].forEach(function (f) { try { SFX[f] = new Audio("audio/" + f); SFX[f].preload = "auto"; } catch (e) {} });
+  function sfx(f) { var a = SFX[f]; if (!a) return null; try { a.currentTime = 0; var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} return a; }
+  function hush(f) { var a = SFX[f]; try { if (a) a.pause(); } catch (e) {} if (f === "yalda_hafez.mp3") $("say").classList.remove("speaking"); }
+  if (SFX["yalda_hafez.mp3"]) SFX["yalda_hafez.mp3"].addEventListener("ended", function () { $("say").classList.remove("speaking"); });
   var falFile = function (i) { return "fal_" + String(i + 1).padStart(2, "0") + ".mp3"; };
 
   // the order the fâls come in: shuffled once per visit, so "another" never repeats until all have been seen
@@ -296,15 +328,20 @@ body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
     $("forwish").innerHTML = ""; var wb = document.createElement("b"); wb.textContent = "For your wish: "; $("forwish").append(wb, document.createTextNode(f.wish));
     $("hearFal").hidden = !have[falFile(i)];
     $("saved").hidden = true;
-    $("fal").hidden = false; $("book").hidden = true; $("tapHint").hidden = true; $("say").hidden = true;
+    $("fal").hidden = false; $("book").hidden = true; $("tapHint").hidden = true; $("say").hidden = true; $("wordsSec").hidden = false;
     $("againBtn").focus({ preventScroll: true });
     if (!document.body.classList.contains("big")) $("fal").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
+  // the music builds for 2.5 seconds while the book glows; it opens at 2 and the fâl lands on the chime
+  var BUILD = 2500, building = false;
   function open() {
-    if (!FAL.length) return;
-    var b = $("book"); b.classList.add("opening");
+    if (!FAL.length || building) return;
+    building = true;
+    var b = $("book"); b.classList.add("building");
+    hush("yalda_hafez.mp3"); sfx("yalda_open.mp3");
     count("yalda_fal");
-    setTimeout(function () { b.classList.remove("opening"); show(nextIndex()); }, window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 550);
+    setTimeout(function () { b.classList.add("opening"); }, BUILD - 500);
+    setTimeout(function () { b.classList.remove("building", "opening"); building = false; show(nextIndex()); }, BUILD);
   }
   // "Take another": back to the book, so each person makes their own wish first
   function again() {
@@ -434,6 +471,22 @@ body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
 
   ["toApp", "brandLink", "startBtn"].forEach(function (id) { $(id).addEventListener("click", function () { count("yalda_start"); }); });
   ["linkBingo", "linkBalloons", "linkStory"].forEach(function (id) { $(id).addEventListener("click", function () { count("yalda_class"); }); });
+  // Tap to begin: one tap, then the sparkle and Grandma saying what families say before a fâl
+  function begin() {
+    var c = $("begin"); if (!c) return;
+    c.classList.add("gone"); setTimeout(function () { c.remove(); }, 500);
+    try { sessionStorage.setItem("yalda-begun", "1"); } catch (e) {}
+    count("yalda_begin");
+    sfx("yalda_sparkle.mp3");
+    setTimeout(function () { if (!building && $("fal").hidden) { $("say").classList.add("speaking"); sfx("yalda_hafez.mp3"); } }, 700);
+  }
+  var begun = false; try { begun = sessionStorage.getItem("yalda-begun") === "1"; } catch (e) {}
+  if (!begun) {
+    var c = document.createElement("button"); c.type = "button"; c.className = "begin"; c.id = "begin";
+    c.innerHTML = '<span class="sp" aria-hidden="true">✨</span><span class="w">Close your eyes<br>and make a wish</span><span class="go">Tap to begin</span><span class="snd">🔊 Sound on</span>';
+    c.addEventListener("click", begin);
+    document.body.append(c); c.focus({ preventScroll: true });
+  }
   count("yalda_open");
 })();
 </script>
