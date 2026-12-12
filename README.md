@@ -19,7 +19,7 @@ Learn to read, write and speak Persian, for kids, families and adults. Live at *
 python3 site/build_site.py
 ```
 
-This makes the folder `alefba-site/` (not saved in GitHub). Zip what's inside it and upload it to Cloudflare Pages, or drag the folder in.
+This makes the folder `alefba-site/` (not saved in GitHub). Every push to `main` builds it and puts it live on Cloudflare Pages by itself (`.github/workflows/deploy.yml`, once its two secrets and one variable are set in GitHub). Without that, zip what's inside it and upload it to Cloudflare Pages, or drag the folder in.
 
 ## Secrets
 
