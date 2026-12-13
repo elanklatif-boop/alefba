@@ -196,6 +196,7 @@ async function api(request, env, url, ctx) {
     "/api/class/checkout": classCheckout,
     "/api/usage": countUsage,
     "/api/nudge/start": nudgeStart, "/api/nudge": nudgeMove, "/api/nudge/stop": nudgeStop,
+    "/api/bonus": bonusTalk,
     "/api/sync": syncProgress, "/api/sync/on": syncOn, "/api/sync/off": syncOff, "/api/sync/remove": syncRemove,
   };
   const fn = routes[path];
@@ -215,7 +216,7 @@ async function api(request, env, url, ctx) {
 const FIRST_KINDS = [["new", "Start learning (new to Persian)", ["bâbâ: what it means", "be and alef", "read bâbâ yourself", "hear a letter", "hear a letter", "tip: alef with a hat", "read âb"]],
   ["heard", "Already speak some Persian", ["hear bâbâ", "question", "hear mâmân", "question", "hear âb", "read nân", "new word bârân"]],
   ["other", "Came another way (Find my level, a class)", []]];
-const USAGE_EVENTS = ["open", "open_child", "open_adult", "open_unset", "new", "back_1", "back_2_7", "back_8_30", "back_31", "lesson_start", "lesson_done", "practice_done", "review_done", "game_done", "talk_start", "nudge_show", "nudge_on", "cal_on", "comeback_show", "from_email",
+const USAGE_EVENTS = ["open", "open_child", "open_adult", "open_unset", "new", "back_1", "back_2_7", "back_8_30", "back_31", "lesson_start", "lesson_done", "practice_done", "review_done", "game_done", "talk_start", "nudge_show", "nudge_on", "cal_on", "comeback_show", "from_email", "from_cal", "resume", "open_inapp", "ch3_won", "cert_made", "bonus_tap", "bonus_got",
   "ob_start", "ob_heard", "page_error", "ob_demo", "ob_level", "ob_join", "ob_little", "ob_teacher", "ob_signin", "who_adult", "who_child", "who_little", "who_teacher", "join_done", "class_made", "name_open", "name_made", "name_share", "name_start", "books_open", "taarof_link", "taarof_share", "rally_link", "play_link", "game_lesson", "guide_open", "guide_start", "bingo_print", "bingo_call", "mic_fail", "yalda_open", "yalda_begin", "yalda_fal", "yalda_share", "yalda_big", "yalda_class", "yalda_start", "mic_muted",
   "mic_rec_fail", "keep_going", "see_all", "tap_sound_on", "tap_sound_off", "cb_keep", "cb_cal", "cb_email", "cb_no", "pay_l3", "pay_price", "pay_plan", "pay_checkout", "pay_paid",
   ...FIRST_KINDS.flatMap(([k]) => [...Array.from({ length: 12 }, (_, i) => `first_${k}_${i + 1}`), `first_${k}_done`, `first_${k}_left`])];
@@ -251,7 +252,8 @@ form{display:flex;flex-wrap:wrap;gap:8px;max-width:420px}input{flex:1;min-width:
   const rows = (await env.DB.prepare("SELECT day, name, n FROM usage WHERE day >= ? ORDER BY day DESC").bind(since).all()).results || [];
   const days = {}; rows.forEach(r => ((days[r.day] = days[r.day] || {})[r.name] = r.n));
   const cols = [["open", "Opened the app"], ["new", "New"], ["page_error", "Hit an error"], ["back_1", "Back the next day"], ["back_2_7", "Back after 2–7 days"], ["back_8_30", "Back after 8–30 days"], ["back_31", "Back after a month+"],
-    ["open_child", "Children"], ["open_adult", "Adults"], ["open_unset", "Not chosen yet"], ["lesson_start", "Lessons started"], ["lesson_done", "Lessons finished"], ["practice_done", "Writing practice"], ["review_done", "Reviews"], ["game_done", "Games"], ["talk_start", "Talks started"], ["nudge_show", "Email offer shown"], ["nudge_on", "Asked for the email"], ["comeback_show", "First lesson done: asked to come back"], ["cal_on", "Set a calendar reminder"], ["from_email", "Came from the email"],
+    ["open_child", "Children"], ["open_adult", "Adults"], ["open_unset", "Not chosen yet"], ["lesson_start", "Lessons started"], ["lesson_done", "Lessons finished"], ["practice_done", "Writing practice"], ["review_done", "Reviews"], ["game_done", "Games"], ["talk_start", "Talks started"], ["nudge_show", "Email offer shown"], ["nudge_on", "Asked for the email"], ["comeback_show", "First lesson done: asked to come back"], ["cal_on", "Set a calendar reminder"], ["from_email", "Came from the email"], ["from_cal", "Came from the calendar reminder"], ["resume", "A reminder link brought their lessons into another browser"], ["open_inapp", "Opened inside Instagram's or Facebook's browser"],
+    ["ch3_won", "3-day challenge: reached day 3"], ["cert_made", "3-day challenge: certificate made"], ["bonus_tap", "3-day challenge: tapped the bonus conversation"], ["bonus_got", "3-day challenge: bonus conversation added (signed in)"],
     ["ob_start", "Welcome: Start learning"], ["ob_heard", "Welcome: Already speak some"], ["ob_demo", "Welcome: tapped the nân / nun taste"], ["ob_level", "Welcome: Find my level"], ["ob_join", "Welcome: Join your class"], ["ob_little", "Welcome: Little one"], ["ob_teacher", "Welcome: I'm a teacher"], ["ob_signin", "Welcome: Sign in"],
     ["who_adult", "Said: teen or adult"], ["who_child", "Said: child"], ["who_little", "Said: little one"], ["who_teacher", "Said: teacher"], ["join_done", "Joined a class"], ["class_made", "Classes made"],
     ["name_open", "Name page: opened"], ["name_made", "Name page: names made"], ["name_share", "Name page: shared or saved"], ["name_start", "Name page: went to the app"], ["books_open", "Library: Books for families tapped"], ["taarof_link", "Taarof link (learnalefba.com/taarof): test opened"], ["rally_link", "Rally link (learnalefba.com/rally): rally opened"], ["play_link", "Classroom game link (learnalefba.com/play): opened"], ["bingo_print", "Bingo: cards printed"], ["bingo_call", "Bingo: games called on a screen"], ["yalda_open", "Yalda page (learnalefba.com/yalda): opened"], ["yalda_begin", "Yalda page: tapped Tap to begin (sparkle and Grandma's line)"], ["yalda_fal", "Yalda page: fâls taken"], ["yalda_share", "Yalda page: fâl sent or saved"], ["yalda_big", "Yalda page: shown big (class)"], ["yalda_class", "Yalda page: bingo, balloons or story tapped"], ["yalda_start", "Yalda page: went to the app"], ["mic_fail", "Microphone: the website couldn't check a clip (not the learner's fault)"], ["mic_muted", "Microphone: the computer muted part of a recording (noise cancelling); the fix was shown"], ["mic_rec_fail", "Microphone: the browser wouldn't record (another way of recording is tried next)"], ["keep_going", "Tapped Keep going after lesson 2 or 3 (straight into the next one)"], ["see_all", "Tapped See all lessons after one of the first lessons (back to the list)"], ["tap_sound_off", "Matching: switched off hearing words when tapped (harder)"], ["tap_sound_on", "Matching: switched hearing words when tapped back on"], ["game_lesson", "Game score card: Try a free lesson tapped"], ["taarof_share", "Taarof games: Challenge a friend tapped"], ["guide_open", "Guide pages (e.g. What is taarof?): opened"], ["guide_start", "Guide pages: went to the app"]];
@@ -273,7 +275,7 @@ form{display:flex;flex-wrap:wrap;gap:8px;max-width:420px}input{flex:1;min-width:
     const n = total(key), base = i ? total(ofAbove ? rows[i - 1][0] : rows[0][0]) : 0;
     return `<tr><td>${esc(label)}</td><td>${n}${i && base ? ` (${Math.round((n / base) * 100)}%)` : ""}</td></tr>`;
   }).join("");
-  const cb = steps("After the first lesson", [["comeback_show", "Saw “See you tomorrow?”"], ["cb_keep", "Tapped Keep going (straight into lesson 2)"], ["cb_cal", "Set a calendar reminder for tomorrow"], ["cb_email", "Gave an email for tomorrow"], ["cb_no", "Tapped No thanks"]], false);
+  const cb = steps("After the first lesson", [["comeback_show", "Saw “Save your streak”"], ["cb_keep", "Tapped Keep going (straight into lesson 2)"], ["cb_email", "Gave an email (tomorrow's lesson, with their streak)"], ["cb_cal", "Set a calendar reminder for tomorrow instead"], ["cb_no", "Tapped Later"]], false);
   const pay = steps("The way to a plan", [["pay_l3", "Finished Level 3 (the last free level)"], ["pay_price", "Saw the price"], ["pay_plan", "Tapped a plan"], ["pay_checkout", "Went to the payment page"], ["pay_paid", "Paid"]], true);
   return page(`<h1>Alefba: how the app is used</h1><p>Daily totals only, by each learner's own date. "Opened the app" counts each learner once a day. "Back" says how long since that learner first opened it. Nothing here identifies anyone.</p>
 <div class=wrap><table>${head}${foot}${body || ""}</table></div>${body ? "" : "<p>Nothing counted yet.</p>"}
@@ -287,26 +289,37 @@ form{display:flex;flex-wrap:wrap;gap:8px;max-width:420px}input{flex:1;min-width:
 
 // ---------- a daily reminder for the family's calendar ----------
 // The app's "Add to my calendar" opens this: an event at the chosen time (the phone's own time zone), repeating every
-// day, with an alert. Phones open it straight in their calendar app. Nothing is stored.
+// day, with an alert. Phones open it straight in their calendar app. Nothing is stored. The event's link can carry
+// the learner's place (?r=, made by the app: lessons done and practice days, no name), so the lessons open in whichever
+// browser the calendar uses; it's only passed through into the file.
+const RESUME_CODE = /^[A-Za-z0-9_-]{8,2400}$/;
+const cleanResume = r => (typeof r === "string" && RESUME_CODE.test(r) ? r : "");
+const icsFold = l => { const out = []; let s = l; while (s.length > 73) { out.push(s.slice(0, 73)); s = " " + s.slice(73); } out.push(s); return out.join("\r\n"); };
 function reminderIcs(url) {
   const t = String(url.searchParams.get("t") || ""), d = String(url.searchParams.get("d") || ""), once = url.searchParams.get("once") === "1"; // once: just tomorrow (after the first lesson)
   const hm = /^([01]\d|2[0-3])([0-5]\d)$/.exec(t) ? t : "1700";
   const day = /^20\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(d) ? d : new Date().toISOString().slice(0, 10).replace(/-/g, "");
   const now = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const r = cleanResume(url.searchParams.get("r")), link = `${url.origin}/?ref=reminder${r && r.length <= 1500 ? "&r=" + r : ""}`;
   const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Alefba//Daily reminder//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
     `UID:alefba-${crypto.randomUUID()}@learnalefba.com`, `DTSTAMP:${now}`, `DTSTART:${day}T${hm}00`, "DURATION:PT10M", ...(once ? [] : ["RRULE:FREQ=DAILY"]),
-    "SUMMARY:Persian practice with Alefba", `DESCRIPTION:A few minutes of Persian today: ${url.origin}/?ref=reminder`, `URL:${url.origin}/?ref=reminder`,
-    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Time for a little Persian!", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+    "SUMMARY:Persian practice with Alefba", `DESCRIPTION:A few minutes of Persian today: ${link}`, `URL:${link}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Time for a little Persian!", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].map(icsFold).join("\r\n");
   return new Response(ics, { headers: { "content-type": "text/calendar; charset=utf-8", "content-disposition": 'inline; filename="alefba-reminder.ics"', "cache-control": "no-store" } });
 }
 
-// ---------- the next-day email ----------
-// After a lesson, a grown-up can ask for an email when the next one is ready. Each finished lesson books one email for
-// about a day later (Resend sends it at that time); finishing another lesson before then moves it to a day after that
-// one. So nothing comes unless they practised the day before, and it stops by itself when they stop. Every email has a
-// one-click way to stop them. Kept: the address, a scrambled code of the token the device holds, and the booked email's
-// id and time, deleted when they stop the emails, or 60 days after the last one. Nothing about the learner.
+// ---------- the reminder emails ----------
+// After a lesson, a grown-up can ask for an email when the next one is ready. Each finished lesson books the emails
+// (Resend sends them at their times): one about a day later and, for those who agreed to the newer wording (seq 3),
+// two more on day 3 and day 7, each worded differently, the last one saying it is the last. Finishing another lesson
+// cancels the ones still waiting and books them again from that lesson. So nothing comes unless they practised, at
+// most three come after a lesson, and they stop by themselves. Every email has a one-click way to stop them.
+// The link in each email carries the learner's place (the app's resume code: lessons done and practice days, no name),
+// so the lessons and streak open in whichever browser the email is read in. It travels in the email only.
+// Kept here: the address, a scrambled code of the token the device holds, and the booked emails' ids and the time of
+// the last one, deleted when they stop the emails, or 60 days after the last one. Nothing about the learner.
 const NUDGE_HOURS = 23;
+const NUDGE_AFTER = [NUDGE_HOURS, NUDGE_HOURS + 48, NUDGE_HOURS + 144]; // hours after the lesson: the next day, day 3, day 7
 const nudgeTimes = { perNetDay: 4, perDay: 300, movesPerDay: 30 };
 const cleanNext = n => {
   n = n && typeof n === "object" ? n : {};
@@ -317,7 +330,7 @@ const cleanNext = n => {
 async function nudgeStart(request, env, url, s) {
   if (!s.db || !s.email) return reply({ error: "not_configured" }, 503);
   if (tooMany(request, "nudge", 3, 12)) return reply({ error: "too_many" }, 429);
-  const body = await readJson(request, 2000);
+  const body = await readJson(request, 6000);
   const email = cleanEmail(body && body.email);
   if (!email) return reply({ error: "bad_email" }, 400);
   if (body.agree !== true) return reply({ error: "agree" }, 400);
@@ -329,68 +342,89 @@ async function nudgeStart(request, env, url, s) {
   if (old && old.email_id && old.send_at > now) await resendCancel(env, old.email_id);
   await env.DB.prepare("INSERT INTO nudges (h, email, created_at) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET h = excluded.h, stopped = 0, email_id = NULL, send_at = NULL").bind(h, email, now).run();
   const row = await env.DB.prepare("SELECT * FROM nudges WHERE h = ?").bind(h).first();
-  const booked = await bookNudge(env, url, row, token, cleanNext(body.next));
+  const booked = await bookNudge(env, url, row, token, cleanNext(body.next), cleanResume(body.r), body.seq === 3 ? 3 : 1);
   if (!booked) return reply({ error: "email_failed" }, 502);
   return reply({ ok: true, token });
 }
 async function nudgeMove(request, env, url, s) {
   if (!s.db || !s.email) return reply({ error: "not_configured" }, 503);
   if (tooMany(request, "nudge-move", 10, 60)) return reply({ error: "too_many" }, 429);
-  const body = await readJson(request, 2000);
+  const body = await readJson(request, 6000);
   const token = String((body && body.token) || "");
   if (!/^[A-Za-z0-9_-]{30,60}$/.test(token)) return reply({ error: "gone" }, 404);
   const row = await env.DB.prepare("SELECT * FROM nudges WHERE h = ?").bind(await sha256("nudge:" + token)).first();
   if (!row || row.stopped) return reply({ error: "gone" }, 404);
   if (!(await bump(env, `${dayKey(Date.now())}:nudgemove:${row.h.slice(0, 20)}`, nudgeTimes.movesPerDay))) return reply({ ok: true, kept: true });
-  const booked = await bookNudge(env, url, row, token, cleanNext(body.next));
+  const booked = await bookNudge(env, url, row, token, cleanNext(body.next), cleanResume(body.r), body.seq === 3 ? 3 : 1);
   return booked ? reply({ ok: true }) : reply({ error: "email_failed" }, 502);
 }
-async function bookNudge(env, url, row, token, next) {
+async function bookNudge(env, url, row, token, next, resume, seq) {
   const now = Date.now();
   if (!(await bump(env, `${dayKey(now)}:nudges`, nudgeTimes.perDay))) return false;
-  if (row.email_id && row.send_at > now) await resendCancel(env, row.email_id); // the one booked after an earlier lesson
-  const at = now + NUDGE_HOURS * 3600e3, stop = `${url.origin}/api/nudge/stop?t=${token}`;
-  const m = nudgeMail(url, stop, next);
-  let id = null;
-  try {
-    const res = await fetch(serviceURL(env.RESEND_BASE_URL, "https://api.resend.com") + "/emails", {
-      method: "POST",
-      headers: { authorization: "Bearer " + env.RESEND_API_KEY.trim(), "content-type": "application/json" },
-      body: JSON.stringify({ from: nudgeFrom(env, url), to: [row.email], reply_to: bareAddress(fromAddress(env, url)), subject: m.subject, text: m.text, html: m.html,
-        scheduled_at: new Date(at).toISOString(),
-        headers: { "List-Unsubscribe": `<${stop}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } }),
-    });
-    if (res.ok) { const j = await res.json().catch(() => ({})); id = j && typeof j.id === "string" ? j.id.slice(0, 100) : null; }
-  } catch (e) {}
-  await env.DB.prepare("UPDATE nudges SET email_id = ?, send_at = ? WHERE h = ?").bind(id, id ? at : null, row.h).run();
-  return !!id;
+  if (row.email_id && row.send_at > now) await resendCancel(env, row.email_id); // the ones booked after an earlier lesson
+  const stop = `${url.origin}/api/nudge/stop?t=${token}`, n = seq === 3 ? 3 : 1, ids = [];
+  let last = null;
+  for (let i = 0; i < n; i++) {
+    const at = now + NUDGE_AFTER[i] * 3600e3, m = nudgeMail(url, stop, next, resume, i, n);
+    const res = await resendCall(env, "/emails", { from: nudgeFrom(env, url), to: [row.email], reply_to: bareAddress(fromAddress(env, url)), subject: m.subject, text: m.text, html: m.html,
+      scheduled_at: new Date(at).toISOString(),
+      headers: { "List-Unsubscribe": `<${stop}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
+    let id = null;
+    if (res && res.ok) { const j = await res.json().catch(() => ({})); id = j && typeof j.id === "string" ? j.id.slice(0, 100).replace(/,/g, "") : null; }
+    if (!id) { if (i === 0) break; else continue; } // without the first one nothing is booked; a later one that fails is just left out
+    ids.push(id); last = at;
+  }
+  await env.DB.prepare("UPDATE nudges SET email_id = ?, send_at = ? WHERE h = ?").bind(ids.length ? ids.join(",") : null, last, row.h).run();
+  return ids.length > 0;
 }
-async function resendCancel(env, id) {
-  try { await fetch(serviceURL(env.RESEND_BASE_URL, "https://api.resend.com") + "/emails/" + encodeURIComponent(id) + "/cancel", { method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY.trim() } }); } catch (e) {}
+// One call to the email service; told to slow down (429), it waits a moment and tries once more.
+async function resendCall(env, path, body) {
+  const go = () => fetch(serviceURL(env.RESEND_BASE_URL, "https://api.resend.com") + path, {
+    method: "POST", headers: { authorization: "Bearer " + env.RESEND_API_KEY.trim(), ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  try {
+    let res = await go();
+    if (res.status === 429) { await new Promise(r => setTimeout(r, 700)); res = await go(); }
+    return res;
+  } catch (e) { return null; }
+}
+async function resendCancel(env, id) { // one booked email, or several (their ids joined by commas)
+  for (const one of String(id || "").split(",").filter(Boolean)) await resendCall(env, "/emails/" + encodeURIComponent(one) + "/cancel");
 }
 const bareAddress = f => (/<([^<>]+)>/.exec(f) || [null, f])[1];
 const nudgeFrom = (env, url) => { const f = fromAddress(env, url); return f.includes("<") ? f : `Alefba <${f}>`; };
-function nudgeMail(url, stop, next) {
+// i: which of the emails this is (0 the next day, 1 on day 3, 2 on day 7); n: how many were agreed to (1 or 3)
+function nudgeMail(url, stop, next, resume, i = 0, n = 1) {
   const h = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const go = `${url.origin}/?ref=email`;
+  const go = `${url.origin}/?ref=email${resume ? "&r=" + resume : ""}`;
   const what = next.t || "Your next lesson";
-  const subject = "Your next Persian lesson is ready";
+  const M = [
+    { subject: "Your next Persian lesson is ready", hi: "Hi! Your next Persian lesson is ready:", more: "It only takes a few minutes." + (resume ? " One lesson keeps your streak going." : ""), btn: "Start my next lesson", end: "A little every day is the fastest way to learn." },
+    { subject: "Your place in Persian is saved", hi: "Hi! A few days ago you started learning Persian, and your place is saved. Next up:", more: "It only takes a few minutes, and it picks up right where you stopped.", btn: "Pick up where I left off", end: "Even one short lesson gets you going again." },
+    { subject: "Last reminder: your Persian lessons are still here", hi: "Hi! This is the last reminder from Alefba, so no more emails will come unless you do another lesson. Your lessons are still here whenever you like. Next up:", more: "It only takes a few minutes.", btn: "Open my lessons", end: "Thank you for trying Alefba." },
+  ][i] || null;
+  const m = M || { subject: "Your next Persian lesson is ready", hi: "Hi! Your next Persian lesson is ready:", more: "It only takes a few minutes.", btn: "Start my next lesson", end: "" };
+  const carry = resume ? "The link opens your lessons on any phone or computer." : "";
+  const why = n === 3
+    ? "You're getting this because you asked for reminders after a lesson on Alefba. At most 3 come after a lesson (the next day, day 3 and day 7), and none after that unless you do another lesson."
+    : "You're getting this because you asked for a reminder after a lesson on Alefba. It only comes the day after a lesson.";
   const text = [
-    "Hi! Your next Persian lesson is ready:",
+    m.hi,
     what + (next.fa ? ": " + next.fa : ""),
-    "It only takes a few minutes. Pick up where you left off:\n" + go,
-    "A little every day is the fastest way to learn.",
+    m.more + "\n" + go,
+    carry,
+    m.end,
     "Alefba",
-    "You're getting this because you asked for a reminder after a lesson on Alefba. It only comes the day after a lesson. To stop these emails: " + stop,
-  ].join("\n\n");
+    why + " To stop these emails: " + stop,
+  ].filter(Boolean).join("\n\n");
   const html = `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:16px;line-height:1.5;color:#13293a;max-width:520px">` +
-    `<p>Hi! Your next Persian lesson is ready:</p>` +
+    `<p>${h(m.hi)}</p>` +
     `<p style="font-size:18px;font-weight:700;margin:6px 0">${h(what)}${next.fa ? ` <span dir="rtl" lang="fa" style="font-size:24px">${h(next.fa)}</span>` : ""}</p>` +
-    `<p>It only takes a few minutes.</p>` +
-    `<p><a href="${h(go)}" style="display:inline-block;background:#1f3d8a;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">Start my next lesson</a></p>` +
-    `<p>A little every day is the fastest way to learn.</p><p>Alefba</p>` +
-    `<p style="font-size:13px;color:#5a6577;margin-top:24px">You're getting this because you asked for a reminder after a lesson on Alefba. It only comes the day after a lesson. <a href="${h(stop)}" style="color:#5a6577">Stop these emails</a></p></div>`;
-  return { subject, text, html };
+    `<p>${h(m.more)}</p>` +
+    `<p><a href="${h(go)}" style="display:inline-block;background:#1f3d8a;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px">${h(m.btn)}</a></p>` +
+    (carry ? `<p>${h(carry)}</p>` : "") +
+    `<p>${h(m.end)}</p><p>Alefba</p>` +
+    `<p style="font-size:13px;color:#5a6577;margin-top:24px">${h(why)} <a href="${h(stop)}" style="color:#5a6577">Stop these emails</a></p></div>`;
+  return { subject: m.subject, text, html };
 }
 async function stopNudges(env, token) {
   if (!/^[A-Za-z0-9_-]{30,60}$/.test(token)) return false;
@@ -440,6 +474,7 @@ async function me(request, env, url, s) {
 const quickCheck = (env, fam) => !activePlan(fam) && !!customerId(env, fam) && Date.now() - Number(fam.plan_checked || 0) > 60e3;
 async function accountView(env, fam, s) {
   const p = plans(env), al = await allowance(env, fam, p);
+  const bonus = al.bonus != null ? al.bonus : (await freeRow(env, fam.email)).bonus; // claimed the 3-day challenge's talk (shown even on a plan, so it isn't offered twice)
   return {
     talks: talksReady(s), plans: plansReady(s), signedIn: true,
     turnstile: s.turnstile ? String(env.TURNSTILE_SITE_KEY).trim() : null,
@@ -449,7 +484,7 @@ async function accountView(env, fam, s) {
     managed: !!(s.stripe && customerId(env, fam)),
     hear: !!(s.ai && activePlan(fam)), hearReady: s.ai,
     voice: !!(s.voice && activePlan(fam)), voiceReady: s.voice, // spoken conversations: the character's lines read aloud
-    free: p.free, basicTalks: p.basicTalks, perDay: p.perDay,
+    free: p.free + (al.bonus || 0), bonus: !!bonus, basicTalks: p.basicTalks, perDay: p.perDay, // free: this family's free talks, with the 3-day challenge's bonus one if they claimed it
     prices: { basic: dollars(p.basic), unlimited: dollars(p.unlimited), yearly: dollars(p.yearly), school: dollars(p.school), schoolTalks: dollars(p.schoolTalks), schoolUpgrade: dollars(upgradePrice(p)) },
     classTalks: p.classTalks,
     sync: !!fam.sync_on, fam: (await sha256("alefba-fam:" + fam.id)).slice(0, 16), // which family a device's learners belong to
@@ -472,9 +507,24 @@ function normalEmail(e) {
   return u + "@" + d;
 }
 const freeKey = email => sha256("alefba-free:" + normalEmail(email));
-async function freeUsed(env, email) {
-  const r = await env.DB.prepare("SELECT used FROM free_ledger WHERE h = ?").bind(await freeKey(email)).first();
-  return r ? Number(r.used) : 0;
+// The free talks an address has used, and its bonus talk from the 3-day challenge (0 or 1), which adds to the free ones.
+async function freeRow(env, email) {
+  const r = await env.DB.prepare("SELECT used, bonus FROM free_ledger WHERE h = ?").bind(await freeKey(email)).first();
+  return { used: r ? Number(r.used) || 0 : 0, bonus: r && Number(r.bonus) > 0 ? 1 : 0 };
+}
+// The 3-day challenge's prize: one extra free talk, once per address, for a signed-in family. The app asks for it when
+// the learner has practised three days in a row. The server can't see the streak (it lives on the device), so the
+// limit is what protects it: one bonus talk per address, ever, inside the same daily budget as every free talk.
+async function bonusTalk(request, env, url, s) {
+  if (!s.db) return reply({ error: "not_configured" }, 503);
+  const fam = await currentFamily(request, env);
+  if (!fam) return reply({ error: "sign_in" }, 401);
+  if (tooMany(request, "bonus", 6, 60)) return reply({ error: "too_many" }, 429);
+  const body = await readJson(request, 500);
+  if (!body || body.why !== "streak3") return reply({ error: "bad_request" }, 400);
+  const before = await freeRow(env, fam.email);
+  await env.DB.prepare("INSERT INTO free_ledger (h, used, bonus) VALUES (?, 0, 1) ON CONFLICT(h) DO UPDATE SET bonus = 1").bind(await freeKey(fam.email)).run();
+  return reply({ ok: true, added: before.bonus ? 0 : 1, account: await accountView(env, fam, s) });
 }
 // How many talks the family can still start: free ones, this month's on the basic plan, or today's on unlimited.
 async function allowance(env, fam, p) {
@@ -487,8 +537,8 @@ async function allowance(env, fam, p) {
     const n = await countTalks(env, fam.id, "month = ? AND kind != 'free'", monthKey(now)); // every paid talk this month, whichever plan it was taken on (the free ones don't count against the 20)
     return { ok: n < p.basicTalks, kind: "basic", left: Math.max(0, p.basicTalks - n) };
   }
-  const left = Math.max(0, p.free - (await freeUsed(env, fam.email)));
-  return { ok: left > 0, kind: "free", left };
+  const fr = await freeRow(env, fam.email), left = Math.max(0, p.free + fr.bonus - fr.used);
+  return { ok: left > 0, kind: "free", left, bonus: fr.bonus };
 }
 // A new talk is held first, so two at once can't go over the limit. It is given back only if Claude
 // didn't answer at all (an answer, even a refused one, is paid for).
@@ -542,8 +592,8 @@ async function reserveTalk(env, fam, clientKey) {
   // a key from a talk that's long over can be used again
   if (clientKey) await env.DB.prepare("UPDATE talks SET client_key = NULL WHERE family_id = ? AND client_key = ? AND started_at <= ?").bind(fam.id, clientKey, now - TALK_HOURS * 3600e3).run();
   if (kind === "free") {
-    if (p.free < 1) return { ok: false };
-    const u = await env.DB.prepare("INSERT INTO free_ledger (h, used) VALUES (?, 1) ON CONFLICT(h) DO UPDATE SET used = used + 1 WHERE free_ledger.used < ?").bind(await freeKey(fam.email), p.free).run();
+    if (p.free + (await freeRow(env, fam.email)).bonus < 1) return { ok: false };
+    const u = await env.DB.prepare("INSERT INTO free_ledger (h, used) VALUES (?, 1) ON CONFLICT(h) DO UPDATE SET used = used + 1 WHERE free_ledger.used < ? + free_ledger.bonus").bind(await freeKey(fam.email), p.free).run();
     if (!u.meta || u.meta.changes !== 1) return { ok: false };
   }
   try {
@@ -2028,7 +2078,7 @@ function mergeProgress(a, b) {
 
 // ---------- storage (D1) ----------
 // The tables are made the first time they're needed, and brought up to date if an earlier version made them.
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 const SCHEMA_TABLES = [
   "CREATE TABLE IF NOT EXISTS families (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL, stripe_test TEXT, stripe_live TEXT, checkout_id TEXT, sub_id TEXT, plan TEXT, plan_status TEXT, plan_checked INTEGER NOT NULL DEFAULT 0)",
   "CREATE TABLE IF NOT EXISTS free_ledger (h TEXT PRIMARY KEY, used INTEGER NOT NULL DEFAULT 0)",
@@ -2058,6 +2108,7 @@ const SCHEMA_ADDED = [ // columns an earlier version's tables don't have yet (ea
   "ALTER TABLE classes ADD COLUMN agreed_at INTEGER",
   "ALTER TABLE classes ADD COLUMN checkout_kind TEXT",
   "ALTER TABLE classes ADD COLUMN ages TEXT",
+  "ALTER TABLE free_ledger ADD COLUMN bonus INTEGER NOT NULL DEFAULT 0", // the 3-day challenge's extra free talk (0 or 1)
 ];
 const SCHEMA_INDEXES = [
   "CREATE INDEX IF NOT EXISTS talks_by_family ON talks (family_id, started_at)",

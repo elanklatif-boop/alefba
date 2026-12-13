@@ -108,6 +108,23 @@ button:focus-visible, input:focus-visible, summary:focus-visible, [role="button"
 .streak .sk-n { font-variant-numeric: tabular-nums; }
 .streak .sk-sub { font-weight: 500; color: var(--band-muted); font-size: 0.85rem; }
 .sk-nudge { margin: 0; color: var(--band-ink); font-size: 0.95rem; line-height: 1.45; max-width: 46ch; }
+/* the 3-day challenge: three flames that light up, one for each day in a row */
+.ch3-flames { display: inline-flex; gap: 4px; vertical-align: middle; flex: none; }
+.ch3-flames i { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(120,120,120,0.16); color: rgba(120,120,120,0.55); }
+.ch3-flames i svg { width: 18px; height: 18px; }
+.ch3-flames i.on { background: var(--saffron); color: #7a3b00; }
+.ch3-strip { display: flex; align-items: center; gap: 10px; }
+.ch3-strip[hidden] { display: none; }
+.ch3-strip .ch3-flames i { width: 26px; height: 26px; background: rgba(255,255,255,0.16); color: rgba(255,255,255,0.6); }
+.ch3-strip .ch3-flames i.on { background: var(--saffron); color: #7a3b00; }
+.plan-card.ch3 { border: 2px solid var(--saffron); gap: 8px; width: 100%; max-width: 420px; box-sizing: border-box; text-align: start; }
+.plan-card.ch3 .ch3-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.plan-card.ch3 .ch3-flames i { width: 36px; height: 36px; } .plan-card.ch3 .ch3-flames i svg { width: 22px; height: 22px; }
+.plan-card.ch3.won { background: var(--saffron-soft); }
+.ch3-prizes { display: flex; flex-direction: column; gap: 8px; }
+.ch3-prizes .btn { width: 100%; justify-content: center; text-align: center; }
+.plan-card.comeback .ch3-mini { display: flex; align-items: center; gap: 10px; font-size: 0.92rem; padding-bottom: 10px; border-bottom: 1px solid rgba(0,0,0,0.1); }
+.cert-img { display: block; width: 100%; max-width: 320px; aspect-ratio: 4 / 5; margin: 4px auto 10px; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); background: #fbf3df; }
 /* on the other tabs the header shrinks to the name and who's learning, so the tab's own content starts near the top */
 .band.compact .band-inner { padding-block: 12px; gap: 8px; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .band.compact .brand h1 { font-size: 1.5rem; }
@@ -699,13 +716,18 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, h3[tabindex="-1"]:focus { outl
 .plan-start .v { font-weight: 600; font-size: 1.05rem; }
 .plan-tips { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .plan-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-.plan-card.comeback { border: 2px solid var(--saffron); background: var(--saffron-soft); gap: 10px; }
+.plan-card.comeback { border: 2px solid var(--saffron); background: var(--saffron-soft); gap: 10px; text-align: start; }
 .plan-card.comeback .cb-title { font-size: 1.15rem; }
 .plan-card.comeback .btn.wide { width: 100%; text-align: center; justify-content: center; }
 .plan-card.comeback .cb-small { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: -4px; }
 .plan-card.comeback .link-btn { align-self: center; }
 .plan-card.comeback > .link-btn { align-self: flex-start; }
-.plan-card.comeback .plan-card.in-comeback { background: var(--surface); border-color: var(--line); margin: 0; }
+.plan-card.comeback .nudge-form { display: flex; flex-direction: column; gap: 10px; }
+.plan-card.comeback .nudge-form .text-input { width: 100%; box-sizing: border-box; font-size: 1.05rem; }
+.plan-card.comeback .nudge-form .remind-row { display: block; }
+.plan-card.comeback .cb-what { font-size: 0.85rem; }
+.plan-card.comeback .cb-cal { display: flex; flex-direction: column; gap: 10px; }
+.plan-card.comeback .cb-cal[hidden] { display: none; }
 .plan-card.install { border-color: var(--turq); margin-bottom: 14px; }
 .plan-card.install .btn { align-self: flex-start; }
 .plan-card.install .link-btn { align-self: flex-start; }
@@ -1310,6 +1332,8 @@ canvas.trace { display: block; width: 100%; height: 100%; touch-action: none; cu
   #printSheets .sheet-page:last-child { break-after: auto; page-break-after: auto; }
   #printSheets .sheet-letter { break-inside: avoid; }
   #printSheets .bingo-page { height: 250mm; }
+  #printSheets .cert-page { display: grid; place-items: center; height: 250mm; }
+  #printSheets .cert-page img { max-width: 100%; max-height: 250mm; }
 }
 </style>
 
@@ -1340,6 +1364,7 @@ canvas.trace { display: block; width: 100%; height: 100%; touch-action: none; cu
       <div class="stat"><div class="dots" id="weekDots" aria-hidden="true"></div><span id="weekLbl">this week</span></div>
     </div>
     <p class="sk-nudge" id="streakNudge" hidden></p>
+    <p class="sk-nudge ch3-strip" id="ch3Strip" hidden></p>
     <button class="cta" id="continueBtn">Start</button>
   </div>
 </header>
@@ -3638,6 +3663,75 @@ const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return 
 const REST_EVERY = 7, REST_MAX = 2; // rest days (see useRestDays)
 const freshState = () => ({ done: {}, items: {}, days: [], rest: 0, restDays: [], restGot: [], talks: {}, prefs: { tr: true, en: false, wr: false, fing: "auto", order: null, lang: null, say: true }, profile: null, log: {}, speak: null, read: null });
 let S = freshState();
+// ----- Reminder links carry the learner's place -----
+// A reminder is often opened in another browser than the lesson was done in (the lesson inside Instagram's browser, the
+// email or the calendar in Safari), where nothing is saved, so the app would start over and the streak would be gone.
+// So the reminder's link itself carries the lessons done, the practice days and the learner's level (no name, and
+// nothing kept on the server for it): ?r=… on the link, read once when the page opens.
+const RESUME_RAW = (() => { try { return new URLSearchParams(location.search).get("r") || ""; } catch (e) { return ""; } })();
+let RESUMED = null; // "new": brought into a browser with nothing saved; "merged": added to what was here; "": nothing to do
+const DAY0 = Date.UTC(2025, 0, 1);
+const dayNum = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - DAY0) / 864e5);
+const numDay = n => new Date(DAY0 + n * 864e5).toISOString().slice(0, 10);
+function resumeCode(max = 2400) {
+  try {
+    const pr = S.profile; if (!pr) return "";
+    const keep = {}; ["skipped", "goal", "adult", "first", "little", "whoSet", "at", "stage", "speakSelf", "readSelf"].forEach(k => { if (pr[k] != null) keep[k] = pr[k]; });
+    const done = [], test = [];
+    for (const id in S.done) { if (S.done[id] === true) done.push(id); else if (S.done[id] === "test") test.push(id); }
+    const from = daysAgo(45), days = d => (d || []).filter(x => /^\d{4}-\d\d-\d\d$/.test(x) && x >= from).map(x => dayNum(x).toString(36)).join(".");
+    const o = { v: 1, p: keep, d: done.join("."), t: test.join("."), y: days(S.days), r: days(S.restDays), g: restLeft(), b: S.best || 0, s: S.speak, e: S.read, f: S.firstDay || "", w: S.ch3 && S.ch3.won ? 1 : 0,
+      o: { tr: !!S.prefs.tr, en: !!S.prefs.en, order: S.prefs.order || null, lang: S.prefs.lang || null } };
+    const c = btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return c.length <= max ? c : ""; // too long for a link (hundreds of lessons): the link then opens the app as before
+  } catch (e) { return ""; }
+}
+const resumeQuery = max => { const c = resumeCode(max); return c ? "&r=" + c : ""; };
+function applyResume() {
+  if (RESUMED !== null) return;
+  RESUMED = "";
+  if (!RESUME_RAW || !/^[A-Za-z0-9_-]{8,3000}$/.test(RESUME_RAW)) return;
+  let o = null;
+  try { o = JSON.parse(decodeURIComponent(escape(atob(RESUME_RAW.replace(/-/g, "+").replace(/_/g, "/"))))); } catch (e) {}
+  if (!o || o.v !== 1 || !o.p || typeof o.p !== "object") return;
+  const list = s => String(s || "").split(".").filter(x => /^[A-Za-z0-9_-]{1,30}$/.test(x)).slice(0, 800);
+  const today = todayStr(), days = s => [...new Set(String(s || "").split(".").map(x => parseInt(x, 36)).filter(n => Number.isFinite(n) && n > 0 && n < 40000).map(numDay))].filter(d => d <= today && d >= daysAgo(60)).sort();
+  const done = list(o.d), test = list(o.t), dd = days(o.y), rr = days(o.r), best = Math.max(0, Math.min(5000, o.b | 0));
+  const empty = !S.profile && !Object.keys(S.done).length && !S.days.length;
+  if (empty) {
+    const src = o.p, pr = {};
+    ["skipped", "adult", "little", "whoSet"].forEach(k => { if (typeof src[k] === "boolean") pr[k] = src[k]; });
+    pr.goal = [1, 2, 3].includes(src.goal) ? src.goal : 2;
+    if (src.first === "new" || src.first === "heard") pr.first = src.first;
+    if (/^\d{4}-\d\d-\d\d$/.test(src.at || "")) pr.at = src.at;
+    if (READ_NAMES.includes(src.stage)) pr.stage = src.stage;
+    ["speakSelf", "readSelf"].forEach(k => { if (Number.isInteger(src[k]) && src[k] >= 0 && src[k] <= 5) pr[k] = src[k]; });
+    if (pr.adult == null) pr.adult = false;
+    S.profile = pr;
+    test.forEach(id => { S.done[id] = "test"; }); done.forEach(id => { S.done[id] = true; });
+    S.days = dd; S.restDays = rr; S.best = best;
+    const left = Math.max(0, Math.min(REST_MAX, o.g | 0)); // rest days still saved: kept as a count, like the first version did
+    S.restGot = Array.from({ length: left + rr.length }, (_, i) => `2000-01-${String(i + 1).padStart(2, "0")}`);
+    if (Number.isInteger(o.s) && o.s >= 0 && o.s <= 3) S.speak = o.s;
+    if (Number.isInteger(o.e) && o.e >= 0 && o.e <= 6) S.read = o.e;
+    if (/^\d{4}-\d\d-\d\d$/.test(o.f || "") && o.f <= today) S.firstDay = o.f; // so this visit counts as coming back, not as someone new
+    if (o.w === 1) S.ch3 = { won: today }; // the 3-day challenge was already won: its card doesn't pop up again
+    const pf = o.o && typeof o.o === "object" ? o.o : {};
+    if (typeof pf.tr === "boolean") S.prefs.tr = pf.tr;
+    if (typeof pf.en === "boolean") S.prefs.en = pf.en;
+    if (pf.order === "talk" || pf.order === "letters") S.prefs.order = pf.order;
+    if (typeof pf.lang === "string" && /^[a-z]{2}$/.test(pf.lang)) S.prefs.lang = pf.lang;
+    RESUMED = "new";
+  } else if (FAM.learners.length === 1) { // this browser already has one learner's progress: only add what's missing
+    let added = 0;
+    test.forEach(id => { if (!S.done[id]) { S.done[id] = "test"; added++; } });
+    done.forEach(id => { if (S.done[id] !== true) { S.done[id] = true; added++; } });
+    dd.forEach(d => { if (!S.days.includes(d)) { S.days.push(d); added++; } });
+    rr.forEach(d => { if (!S.restDays.includes(d) && !S.days.includes(d)) { (S.restDays || (S.restDays = [])).push(d); added++; } });
+    if (added) { S.days.sort(); S.days = S.days.slice(-400); S.best = Math.max(S.best || 0, best); RESUMED = "merged"; }
+  }
+  if (RESUMED) { S.updated = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+}
 // Loads the active learner's progress (called once at the start, and again when the family switches learner).
 function loadState() {
   KEY = stateKey(FAM.active);
@@ -3657,8 +3751,10 @@ function loadState() {
       }
     }
   } catch (e) {}
-  if (!S.log || typeof S.log !== "object") S.log = {};
   if (!Array.isArray(S.restDays)) S.restDays = [];
+  if (!Array.isArray(S.days)) S.days = [];
+  applyResume(); // a reminder link that carries the learner's place (only the first time, for the learner the page opens on)
+  if (!S.log || typeof S.log !== "object") S.log = {};
   if (!Array.isArray(S.restGot)) S.restGot = [];
   if (!S.restGot.length && (S.rest | 0) > 0) { // from the first version, which kept only a count
     const n = Math.max(0, Math.min(REST_MAX, S.rest | 0)) + S.restDays.length;
@@ -3681,6 +3777,9 @@ function loadState() {
   applyLang();
   countOpen();
   if (WEB && /[?&]ref=email(&|$)/.test(location.search)) { count("from_email"); try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {} } // came back from the reminder email
+  else if (WEB && /[?&]ref=reminder(&|$)/.test(location.search)) { count("from_cal"); try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {} } // or from the calendar reminder
+  if (RESUMED === "new" && !S.resumeCounted) { S.resumeCounted = 1; count("resume"); save(true); } // the link brought their lessons into a browser that had none
+  if (RESUME_RAW && /[?&]r=/.test(location.search)) { try { history.replaceState(null, "", location.pathname + location.hash); } catch (e) {} }
   if (WEB && S.cls && S.cls.token) setTimeout(() => syncClass(true), 0); // the teacher's latest assignments, and today's progress
 }
 // ----- Usage totals (website only) -----
@@ -3748,6 +3847,7 @@ function countOpen() {
     count(d <= 1 ? "back_1" : d <= 7 ? "back_2_7" : d <= 30 ? "back_8_30" : "back_31");
   }
   count("open"); count(!S.profile ? "open_unset" : isAdult() ? "open_adult" : "open_child"); // no profile: still in the welcome, not chosen yet
+  try { if (inAppBrowser()) count("open_inapp"); } catch (e) {} // inside Instagram's or Facebook's own browser, which a reminder doesn't open again
   save(true);
 }
 // save(true) is a quiet, automatic save: it doesn't count as the newest change when two devices' copies are merged
@@ -3825,6 +3925,156 @@ function practised() {
   save();
   syncClass();
   return fresh; // true the first time today: the streak just grew
+}
+// ----- The 3-day challenge -----
+// The first days decide whether someone comes back, and "tomorrow" needs a reason. So the first three days in a row are
+// a small challenge with something real at the end: a certificate with the learner's name in Persian (for everyone,
+// made on the device), and one bonus conversation for a family that signs in (asked of the server, once per address).
+// Three flames show how far along it is: after a lesson, on the lessons page, and on the come-back card.
+const CH3_DAYS = 3;
+const ch3Bonus = () => !!(WEB && WEB.api && !inClass() && (!ACCT || ACCT.talks !== false)); // the bonus talk needs the website's talks; a class has its own
+const ch3Prize = () => `a certificate with your name in Persian${ch3Bonus() ? " and a bonus conversation" : ""}`;
+function ch3State() {
+  const sd = streakDays();
+  return { sd, day: Math.min(sd, CH3_DAYS), won: !!(S.ch3 && S.ch3.won), reached: sd >= CH3_DAYS || (S.best || 0) >= CH3_DAYS };
+}
+function ch3Flames(n) {
+  const s = el("span", "ch3-flames"); s.setAttribute("role", "img"); s.setAttribute("aria-label", `${n} of ${CH3_DAYS} days`);
+  for (let i = 0; i < CH3_DAYS; i++) { const f = el("i", i < n ? "on" : ""); f.innerHTML = ICON.flame; s.append(f); }
+  return s;
+}
+const ch3Left = day => (day >= 2 ? "One more day in a row unlocks" : "Two more days in a row unlock");
+// After the first lesson of a day: how far along, or (on day 3) what was won. null once it's won and been shown.
+function ch3Card() {
+  if (isLittle()) return null;
+  const c3 = ch3State();
+  if (c3.won) return null;
+  const c = el("div", "plan-card ch3"); c.id = "ch3Card";
+  const head = el("div", "ch3-head");
+  if (c3.reached) {
+    S.ch3 = { won: todayStr() }; save(); count("ch3_won");
+    c.classList.add("won");
+    head.append(ch3Flames(CH3_DAYS), el("b", null, "3 days in a row. You did it! 🎉"));
+    c.append(head, el("p", "note", "You finished the 3-day challenge. Here's what you unlocked:"), ch3Prizes());
+    return c;
+  }
+  if (c3.day < 1) return null;
+  head.append(ch3Flames(c3.day), el("b", null, `3-day challenge: day ${c3.day} of 3 done`));
+  c.append(head, el("p", "note", `${ch3Left(c3.day)} ${ch3Prize()}.`));
+  return c;
+}
+function ch3Mini() { // the same, in one line, at the top of the come-back card
+  const c3 = ch3State(), m = el("div", "ch3-mini"); m.id = "ch3Mini";
+  m.append(ch3Flames(c3.day), el("span", null, `Day ${c3.day} of 3. Day 3 unlocks ${ch3Prize()}.`));
+  return m;
+}
+// The prizes: the certificate, and the bonus conversation (signing in first, if need be).
+function ch3Prizes(pre = "ch3") { // pre: the ids, so the ones after a lesson and the ones in the Review tab don't clash
+  const box = el("div", "ch3-prizes"); box.id = pre + "Prizes";
+  const cert = el("button", "btn primary", "🏅 Make my certificate"); cert.type = "button"; cert.id = pre + "Cert";
+  cert.addEventListener("click", () => openCertificate());
+  box.append(cert);
+  if (ch3Bonus()) {
+    const msg = el("p", "note"); msg.setAttribute("role", "status"); msg.id = pre + "BonusMsg";
+    const b = el("button", "btn quiet", "💬 Get my bonus conversation"); b.type = "button"; b.id = pre + "BonusBtn";
+    const done = () => {
+      b.hidden = true;
+      const left = ACCT && ACCT.signedIn ? talksLeftText(ACCT) : "";
+      msg.textContent = `Your bonus conversation is added${left ? `: ${left.charAt(0).toLowerCase() + left.slice(1)}` : ""}.`;
+      const go = el("button", "btn quiet", "Open the conversations"); go.type = "button"; go.id = pre + "TalkGo";
+      go.addEventListener("click", () => { if (R) closeLesson(); showView("talk"); });
+      if (!box.querySelector("#" + pre + "TalkGo")) box.append(go);
+    };
+    const claim = async () => {
+      if (!(ACCT && ACCT.signedIn)) { msg.textContent = talksToYou() ? "Sign in first (it's free), so the conversation is added to your account." : "A grown-up signs in first (it's free), so the conversation is added to the family's account."; openSignIn(() => { if (ACCT && ACCT.signedIn) claim(); }); return; }
+      b.disabled = true; msg.textContent = "One moment…";
+      const r = await apiPost("/bonus", { why: "streak3" });
+      b.disabled = false;
+      if (!r.ok) { msg.textContent = r.error === "network" ? "No internet connection. Try again when you're back online." : "That didn't work. Please try again later."; return; }
+      if (r.data.account) ACCT = Object.assign(ACCT || {}, r.data.account);
+      (S.ch3 || (S.ch3 = { won: todayStr() })).talk = true; save();
+      if (r.data.added) count("bonus_got");
+      done(); accountChanged();
+    };
+    b.addEventListener("click", () => { count("bonus_tap"); claim(); });
+    box.append(b, msg);
+    if ((S.ch3 && S.ch3.talk) || (ACCT && ACCT.bonus)) done();
+  }
+  return box;
+}
+// The certificate: a picture made on this device, with the name in Persian when the website can write it.
+async function certCanvas(name, faName) {
+  const W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+  try { await Promise.all(["700 80px Lexend", "500 40px Lexend", "700 70px Vazirmatn", "64px Lalezar"].map(f => document.fonts.load(f, f.includes("Lexend") ? "Aa" : "الفبا"))); } catch (e) {}
+  g.fillStyle = "#fbf3df"; g.fillRect(0, 0, W, H);
+  const frame = (m, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.roundRect ? g.roundRect(m, m, W - 2 * m, H - 2 * m, 28) : g.rect(m, m, W - 2 * m, H - 2 * m); g.stroke(); };
+  frame(34, 10, "#1f3d8a"); frame(58, 4, "#e0a11b");
+  // eight-pointed stars in the corners, like Persian tiles
+  g.strokeStyle = "#e0a11b"; g.lineWidth = 4;
+  [[120, 120], [W - 120, 120], [120, H - 120], [W - 120, H - 120]].forEach(([x, y]) => { g.save(); g.translate(x, y); for (let k = 0; k < 2; k++) { g.rotate(Math.PI / 4 * k); g.strokeRect(-24, -24, 48, 48); } g.restore(); });
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillStyle = "#c8860d"; g.font = "64px Lalezar, Vazirmatn, sans-serif"; g.fillText("الفبا", W / 2, 150);
+  g.fillStyle = "#5b6478"; g.font = "500 32px Lexend, sans-serif"; g.fillText("Alefba", W / 2, 206);
+  g.fillStyle = "#1f3d8a"; g.font = "170px Lalezar, Vazirmatn, sans-serif"; g.direction = "rtl"; g.fillText("آفرین!", W / 2, 370); g.direction = "ltr";
+  g.fillStyle = "#5b6478"; g.font = "500 34px Lexend, sans-serif"; g.fillText("âfarin! · well done!", W / 2, 470);
+  g.fillStyle = "#13213f"; g.font = "500 40px Lexend, sans-serif"; g.fillText(name ? "This certificate goes to" : "This certificate goes to a brilliant learner", W / 2, 570);
+  if (faName) {
+    g.fillStyle = "#13213f"; g.font = "700 130px Vazirmatn, sans-serif"; g.direction = "rtl"; g.fillText(faName, W / 2, 700, 900); g.direction = "ltr";
+    g.fillStyle = "#1f3d8a"; g.font = "700 60px Lexend, sans-serif"; g.fillText(name, W / 2, 810, 900);
+  } else if (name) { g.fillStyle = "#1f3d8a"; g.font = "700 110px Lexend, sans-serif"; g.fillText(name, W / 2, 740, 900); }
+  g.fillStyle = "#13213f"; g.font = "500 44px Lexend, sans-serif"; g.fillText("for learning Persian", W / 2, 920);
+  g.font = "700 56px Lexend, sans-serif"; g.fillText("3 days in a row", W / 2, 990);
+  g.font = "80px 'Apple Color Emoji', 'Noto Color Emoji', 'Segoe UI Emoji', sans-serif"; g.fillText("🔥🔥🔥", W / 2, 1090);
+  const d = new Date(), when = `${d.getDate()} ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][d.getMonth()]} ${d.getFullYear()}`;
+  g.fillStyle = "#5b6478"; g.font = "500 32px Lexend, sans-serif"; g.fillText(when, W / 2, 1190);
+  g.fillStyle = "#1f3d8a"; g.font = "700 36px Lexend, sans-serif"; g.fillText("learnalefba.com", W / 2, 1245);
+  return c;
+}
+function openCertificate() {
+  const { wrap, box } = sheetShell("certSheet", "certTitle");
+  const head = el("h3", null, "Your certificate 🏅"); head.id = "certTitle"; box.append(head);
+  box.append(el("p", "note", "For 3 days of Persian in a row. It's a picture made on this device: print it, or send it to the family."));
+  const nm = el("input", "text-input"); nm.type = "text"; nm.id = "certName"; nm.maxLength = 24; nm.placeholder = "Name for the certificate"; nm.setAttribute("aria-label", nm.placeholder); nm.autocomplete = "given-name";
+  nm.value = (S.ch3 && S.ch3.name) || (S.profile && S.profile.name) || "";
+  const make = el("button", "btn primary wide", "Make my certificate"); make.type = "button"; make.id = "certMake";
+  const msg = el("p", "note"); msg.setAttribute("role", "status"); msg.id = "certMsg";
+  const img = el("img", "cert-img"); img.id = "certImg"; img.alt = ""; img.hidden = true;
+  const share = el("button", "btn primary wide", "Share or save the picture"); share.type = "button"; share.id = "certShare"; share.hidden = true;
+  const print = el("button", "btn quiet wide", "Print it"); print.type = "button"; print.id = "certPrint"; print.hidden = true;
+  const close = el("button", "btn quiet wide", "Close"); close.type = "button"; close.id = "certClose"; close.addEventListener("click", () => wrap.remove());
+  let canvas = null;
+  const draw = async () => {
+    const name = nm.value.normalize("NFC").replace(/\s+/g, " ").trim().slice(0, 24);
+    make.disabled = true; msg.textContent = "One moment…";
+    let faName = "";
+    // the name in Persian letters: asked of the website (only the name is sent); without it the certificate has the name as typed
+    if (name && WEB && WEB.api) { const r = await apiPost("/name", { name }); if (r.ok && r.data.fa) faName = r.data.fa; }
+    canvas = await certCanvas(name, faName);
+    img.src = canvas.toDataURL("image/png"); img.alt = `Certificate${name ? " for " + name : ""}: 3 days of Persian in a row`; img.hidden = false;
+    share.hidden = false; print.hidden = false; make.disabled = false; make.textContent = "Make it again"; make.className = "btn quiet wide";
+    msg.textContent = name && !faName ? "Made with the name as you typed it (the Persian spelling wasn't available just now)." : "";
+    if (!(S.ch3 && S.ch3.cert)) { (S.ch3 || (S.ch3 = { won: todayStr() })).cert = true; count("cert_made"); }
+    S.ch3.name = name; save();
+  };
+  make.addEventListener("click", draw);
+  nm.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); draw(); } });
+  share.addEventListener("click", async () => {
+    if (!canvas) return;
+    const file = new File([await new Promise(res => canvas.toBlob(res, "image/png"))], "alefba-certificate.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], text: "3 days of Persian in a row on Alefba: https://learnalefba.com" }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = "alefba-certificate.png"; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    share.textContent = "Saved to this device";
+  });
+  print.addEventListener("click", () => {
+    if (!canvas) return;
+    const pg = el("div", "sheet-page cert-page"), im = el("img"); im.alt = ""; im.src = canvas.toDataURL("image/png"); pg.append(im);
+    $("printSheets").replaceChildren(pg);
+    let went = false; const go = () => { if (went) return; went = true; try { window.print(); } catch (e) {} }; // once the picture is ready, and only once
+    if (im.complete && im.naturalWidth) go(); else { im.onload = go; setTimeout(go, 1500); }
+  });
+  const btns = el("div", "share-sheet-btns"); btns.append(make, share, print, close);
+  box.append(nm, msg, img, btns);
 }
 const STREAK_MILESTONES = [3, 7, 14, 30, 50, 100, 200, 365];
 function streakLine(sd) {
@@ -6310,7 +6560,7 @@ function compareVoices(ex) {
   playClip(R.say.mine, () => { if (hasAudio(ex.audio)) speak(ex.audio); });
 }
 let MINE_URL = null;
-const APP_VERSION = "v190";
+const APP_VERSION = "v191";
 function openMicTest() {
   const wrap = el("div", "sheet-wrap"); wrap.id = "micTest";
   const sheet = el("div", "sheet"), box = el("div", "shell gutter"); sheet.append(box); wrap.append(sheet);
@@ -6517,6 +6767,7 @@ function finishLesson() {
     if ((S.best || 0) > sd) sb.append(el("small", null, `Best: ${S.best}`));
     d.append(sb);
     if (S.restEarned === todayStr()) { const re = el("p", "rest-earned", `You earned a rest day! If you miss a day, it keeps your streak safe. You have ${S.rest} saved.`); re.id = "restEarned"; d.append(re); }
+    if (!practice) { const cc = ch3Card(); if (cc) d.append(cc); } // the 3-day challenge: how far along, or what was won
   }
   if (practice) {
     d.append(el("h2", null, "Nice writing!"));
@@ -6550,7 +6801,11 @@ function finishLesson() {
     const comeback = R.lesson && firstTime && doneSoFar === 1 && !isLittle() && !S.prefs.remind && !nudgeInfo() && !S.prefs.comebackAsked ? comebackCard(nx) : null;
     const passNudge = !comeback && whoOpen && firstTime && doneSoFar === 2 ? nudgeCard(nx) : null;
     const askWho = whoOpen && !passNudge && !comeback;
-    if (comeback) d.append(comeback);
+    if (comeback) { // one card, not two: the challenge's flames go at the top of the come-back card
+      const cc = d.querySelector("#ch3Card");
+      if (cc && !cc.classList.contains("won")) { cc.remove(); comeback.prepend(ch3Mini()); }
+      d.append(comeback);
+    }
     if (askWho) d.append(whoCard());
     if (nx) d.append(upNextCard(nx));
     // what brings people back, one at a time in the first lessons: an email the next day, then the home-screen icon
@@ -9061,7 +9316,12 @@ function renderStats() {
   // a gentle nudge, only on a day with nothing done yet: never a notification, and gone after one lesson
   const nudge = $("streakNudge"), note = S.restNote && S.restNote.on === todayStr() ? S.restNote : null;
   const saved = note ? `You missed ${note.n === 1 ? "a day" : `${note.n} days`}, so ${note.n === 1 ? "a rest day" : `${note.n} rest days`} kept your streak safe.` : "";
-  nudge.textContent = doneToday ? (saved ? `${saved} Nice to see you back!` : "") : sd > 0 ? `${saved ? saved + " " : ""}One quick lesson keeps your ${sd}-day streak going.` : "";
+  const c3 = ch3State(), c3On = !isLittle() && !c3.won && !c3.reached && S.days.length > 0, strip = $("ch3Strip"); // the 3-day challenge, while it's running
+  strip.hidden = !c3On;
+  if (c3On) strip.replaceChildren(ch3Flames(c3.day), el("span", null, doneToday ? `3-day challenge: day ${c3.day} of 3 done. Come back tomorrow!`
+    : c3.day > 0 ? `3-day challenge: day ${c3.day + 1} of 3 is today. One lesson keeps it going.` : `3-day challenge: practise 3 days in a row to unlock ${ch3Prize()}. Today can be day 1.`));
+  nudge.textContent = doneToday ? (saved ? `${saved} Nice to see you back!` : "") : sd > 0 ? `${saved ? saved + " " : ""}${c3On ? "" : `One quick lesson keeps your ${sd}-day streak going.`}`.trim() : "";
+  if (RESUMED === "new") nudge.textContent = `Welcome back! Your lessons${sd > 0 ? " and streak" : ""} came with you.${nudge.textContent ? " " + nudge.textContent : ""}`;
   nudge.hidden = !nudge.textContent;
   const nx = nextLesson();
   const btn = $("continueBtn");
@@ -9087,8 +9347,9 @@ function upNextCard(nx) {
   return c;
 }
 // ----- The reminder email (website only) -----
-// After a lesson, a grown-up can ask for one email the day after a lesson, when the next one is ready. The server books
-// it with the email service; each finished lesson moves it to a day later, so it only comes after a day with practice.
+// After a lesson, a grown-up can ask for tomorrow's lesson by email: up to 3 short emails after a lesson (the next day,
+// then day 3 and day 7 if they haven't been back), each with a link that carries the learner's place. The server books
+// them with the email service; each finished lesson moves them on, so they only come after a day with practice.
 // This device keeps just the email address (to show in Settings) and the token that moves or stops the emails.
 const NUDGE_KEY = "alefba-nudge";
 function nudgeInfo() { try { const j = JSON.parse(localStorage.getItem(NUDGE_KEY) || "null"); return j && j.token ? j : null; } catch (e) { return null; } }
@@ -9103,7 +9364,7 @@ function nudgeNext(nx) { // what the email says is next
 function moveNudge(nx) {
   const n = nudgeInfo();
   if (!n || !WEB || !WEB.api) return;
-  apiPost("/nudge", { token: n.token, next: nudgeNext(nx) }).then(r => { if (r.status === 404) setNudge(null); }); // stopped from the email: forget it
+  apiPost("/nudge", { token: n.token, next: nudgeNext(nx), r: resumeCode(), seq: n.v === 2 ? 3 : 1 }).then(r => { if (r.status === 404) setNudge(null); }); // stopped from the email: forget it
 }
 const NUDGE_ERRORS = { bad_email: "That email address doesn't look right.", agree: "Please tick the box first.", too_many: "That's a lot of tries. Please try again tomorrow.", network: "No internet connection. Try again when you're back online." };
 // After the first lessons, for someone who started straight from the welcome: who's learning? Nothing to sign in to.
@@ -9134,41 +9395,49 @@ function whoCard() {
 }
 // Not said yet who's learning: the first lesson was started straight from the welcome, without the questions.
 const whoUnknown = () => !!(S.profile && S.profile.skipped && !S.profile.whoSet && !S.profile.little);
-function nudgeCard(nx, fromSettings, chosen) { // chosen: opened from the come-back card, which already counts as the offer
+const NUDGE_WHAT = "Up to 3 short emails after a lesson: the next day, then day 3 and day 7 if you haven't been back. Then they stop.";
+// inline: the form alone, inside the come-back card (which has its own title and counts the offer itself); it calls
+// inline(done) with what to show once the email is booked
+function nudgeCard(nx, fromSettings, chosen, inline) { // chosen: opened from the come-back card, which already counts as the offer
   if (!WEB || !WEB.api || nudgeInfo() || (!fromSettings && !chosen && nudgeAsked())) return null;
-  if (!fromSettings) { markNudgeAsked(); count("nudge_show"); } // offered once; it's in Settings after that
+  if (!fromSettings) { markNudgeAsked(); if (!inline) count("nudge_show"); } // offered once; it's in Settings after that
   // who's learning: an adult, a child, or not said yet (straight into the first lesson), when it doesn't assume either
   // only someone who said they're a teen or adult is asked for their own email; a child, or someone who hasn't said, is
   // asked for a grown-up's
   const who = isAdult() ? "adult" : whoUnknown() ? "unknown" : "child", grown = who === "adult";
-  const c = el("div", "plan-card install nudge"); c.id = fromSettings ? "nudgeSetCard" : "nudgeCard";
-  c.append(el("b", null, grown ? "Want an email when the next lesson is ready?" : "Grown-ups: want an email when the next lesson is ready?"));
-  c.append(el("p", "note", "One short email the day after a lesson, so it's easy to come back for the next one. Nothing else, and you can stop it any time."));
+  const c = el("div", inline ? "nudge-form" : "plan-card install nudge"); c.id = fromSettings ? "nudgeSetCard" : "nudgeCard";
+  if (!inline) {
+    c.append(el("b", null, grown ? "Want tomorrow's lesson by email?" : "Grown-ups: want tomorrow's lesson by email?"));
+    c.append(el("p", "note", `${NUDGE_WHAT} Each one has a link that opens your lessons and streak on any phone or computer. Nothing else, and one tap stops them.`));
+  }
   const em = el("input", "text-input"); em.type = "email"; em.id = fromSettings ? "nudgeSetEmail" : "nudgeEmail"; em.autocomplete = "email"; em.inputMode = "email";
-  em.placeholder = grown ? "Your email" : "A grown-up's email"; em.setAttribute("aria-label", em.placeholder);
+  em.placeholder = grown ? "Your email" : who === "child" ? "A grown-up's email" : "Email (yours or a grown-up's)"; em.setAttribute("aria-label", em.placeholder);
   const agree = el("label", "gate-agree"), cb = el("input"); cb.type = "checkbox"; cb.id = fromSettings ? "nudgeSetAgree" : "nudgeAgree";
   agree.append(cb, el("span", null, who === "adult" ? "I'm an adult, and this is my email." : who === "child" ? "I'm this child's parent or guardian, and this is my email."
     : "This is my email, and I'm an adult (or the parent or guardian of the child who's learning)."));
   const msg = el("p", "note"); msg.setAttribute("role", "status");
   const row = el("div", "remind-row");
-  const go = el("button", "btn primary", "Email me tomorrow"); go.type = "button"; go.id = fromSettings ? "nudgeSetGo" : "nudgeGo";
+  const go = el("button", inline ? "btn primary wide" : "btn primary", inline ? "Save my streak" : "Email me tomorrow"); go.type = "button"; go.id = fromSettings ? "nudgeSetGo" : "nudgeGo";
   row.append(go);
   if (!fromSettings && !chosen) { const no = el("button", "link-btn", "No thanks"); no.type = "button"; no.id = "nudgeNo"; no.addEventListener("click", () => { // no email: the calendar reminder needs no address, so it's offered in its place, once
       markNudgeAsked();
       if (!S.prefs.remind && !S.prefs.remindAsked) c.replaceWith(remindCard()); else c.remove();
     }); row.append(no); }
-  go.addEventListener("click", async () => {
+  const send = async () => {
     const email = em.value.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { msg.textContent = NUDGE_ERRORS.bad_email; em.focus(); return; }
     if (!cb.checked) { msg.textContent = NUDGE_ERRORS.agree; return; }
     go.disabled = true; msg.textContent = "One moment…";
-    const r = await apiPost("/nudge/start", { email, agree: true, next: nudgeNext(nx || nextLesson()) });
+    const r = await apiPost("/nudge/start", { email, agree: true, next: nudgeNext(nx || nextLesson()), r: resumeCode(), seq: 3 });
     go.disabled = false;
     if (!r.ok || !r.data.token) { msg.textContent = NUDGE_ERRORS[r.error] || "That didn't work. Please try again later."; return; }
-    setNudge({ token: r.data.token, email }); markNudgeAsked(); count("nudge_on"); if (chosen) count("cb_email");
-    const done = el("b", null, "Done! We'll email you tomorrow when the next lesson is ready."); done.id = "nudgeDone";
-    c.replaceChildren(done, el("p", "note", "It comes from Alefba (hello@learnalefba.com). If you don't see it, check your spam folder once and mark it “Not spam”. You can stop the emails any time in the Review tab."));
-  });
+    setNudge({ token: r.data.token, email, v: 2 }); markNudgeAsked(); count("nudge_on"); if (chosen) count("cb_email"); // v 2: agreed to up to 3 emails
+    const done = el("b", null, inline ? "Saved! Tomorrow's lesson will be in your inbox. 🔥" : "Done! We'll email you tomorrow when the next lesson is ready."); done.id = "nudgeDone";
+    const more = el("p", "note", "It comes from Alefba (hello@learnalefba.com). If you don't see it, check your spam folder once and mark it “Not spam”. You can stop the emails any time in the Review tab.");
+    if (typeof inline === "function") inline([done, more]); else c.replaceChildren(done, more);
+  };
+  go.addEventListener("click", send);
+  em.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); send(); } });
   c.append(em, agree, row, msg);
   return c;
 }
@@ -9425,7 +9694,11 @@ function renderTopics() {
 // ----- A daily reminder, in the family's own calendar -----
 // The website can't send a message every day by itself, so the reminder goes into the phone's calendar instead: a
 // short event at the chosen time that repeats daily, with an alert. It works on any phone and needs no sign-in.
-const REMIND_TEXT = "Persian practice with Alefba", REMIND_MORE = "A few minutes of Persian today: https://learnalefba.com/?ref=reminder";
+const REMIND_TEXT = "Persian practice with Alefba";
+// the reminder's link carries the learner's place (see resumeCode), so it opens their lessons in whichever browser the calendar uses
+const remindLink = () => "https://learnalefba.com/?ref=reminder" + resumeQuery(1500);
+const remindMore = () => "A few minutes of Persian today: " + remindLink();
+const icsFold = l => { const out = []; let s = l; while (s.length > 73) { out.push(s.slice(0, 73)); s = " " + s.slice(73); } out.push(s); return out.join("\r\n"); }; // calendar files keep lines short
 function remindDates(time) {
   const [h, m] = time.split(":").map(Number), d = new Date(); d.setDate(d.getDate() + 1); // starting tomorrow
   const day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
@@ -9436,12 +9709,13 @@ function remindIcs(time, once) { // the same file the server makes, for when the
   const t = remindDates(time), now = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
   return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Alefba//Daily reminder//EN", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",
     `UID:alefba-${Date.now()}@learnalefba.com`, `DTSTAMP:${now}`, `DTSTART:${t.start}`, "DURATION:PT10M", ...(once ? [] : ["RRULE:FREQ=DAILY"]),
-    `SUMMARY:${REMIND_TEXT}`, `DESCRIPTION:${REMIND_MORE}`, "URL:https://learnalefba.com/?ref=reminder",
-    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Time for a little Persian!", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
+    `SUMMARY:${REMIND_TEXT}`, `DESCRIPTION:${remindMore()}`, `URL:${remindLink()}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Time for a little Persian!", "TRIGGER:PT0M", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].map(icsFold).join("\r\n");
 }
-// "See you tomorrow?": after the first lesson. A daily reminder in the phone's own calendar in one tap (at about this
-// time of day, since people tend to come back when they first practised), or an email the next day instead. Shown
-// once; both are in Settings (the Review tab) after that.
+// "Save your streak": after the first lesson. Tomorrow's lesson by email, with the email box right there (its link
+// brings the lessons and streak along, in any browser), or a reminder in the phone's own calendar instead (at about
+// this time of day, since people tend to come back when they first practised). Shown once; both are in Settings
+// (the Review tab) after that.
 const hm12 = v => { const [h, m] = v.split(":").map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 const appleCal = () => { const u = navigator.userAgent; return isIOS() || (/Macintosh/.test(u) && /Safari/.test(u) && !/Chrome|Chromium|Edg|Firefox/.test(u)); };
 // The browser inside Instagram, Facebook, TikTok and the like: it can't open a calendar file (.ics), and Google
@@ -9457,26 +9731,25 @@ function inAppBrowser() {
 function comebackCard(nx) {
   S.prefs.comebackAsked = true; S.prefs.remindAsked = true; save(); markNudgeAsked(); count("comeback_show");
   const c = el("div", "plan-card comeback"); c.id = "comebackCard";
-  c.append(el("b", "cb-title", "See you tomorrow? 🔥"), el("p", "note", nx ? `Next up: ${lessonName(nx)}. A few minutes a day is how Persian sticks.` : "A few minutes a day is how Persian sticks."));
   // tomorrow, at about the time they finished (people tend to come back when they first practised)
   const now = new Date(), q = Math.round((now.getHours() * 60 + now.getMinutes()) / 15) * 15 % 1440;
   let hm = `${String(Math.floor(q / 60)).padStart(2, "0")}:${String(q % 60).padStart(2, "0")}`;
   const apple = appleCal(), app = inAppBrowser(), android = /Android/i.test(navigator.userAgent || ""), canEmail = !!(WEB && WEB.api);
-  // inside Instagram and the like, the email is the main way; on Android the calendar opens in Chrome; on an iPhone no
-  // calendar works from there, so it isn't offered (opening Safari would start the app over without this lesson)
+  // inside Instagram and the like, on Android the calendar opens in Chrome; on an iPhone no calendar works from there,
+  // so it isn't offered (opening Safari would start the app over without this lesson)
   const inApp = !!app && canEmail, noCal = inApp && !android;
-  const main = document.createElement("a"); main.className = inApp ? "btn quiet wide" : "btn primary wide"; main.id = "comebackCal";
+  const main = document.createElement("a"); main.className = canEmail ? "btn quiet wide" : "btn primary wide"; main.id = "comebackCal";
   const other = document.createElement("a"); other.className = "link-btn"; other.id = "comebackCalOther";
   const ics = document.createElement("a"), g = document.createElement("a");
   const links = () => {
     const t = remindDates(hm);
-    if (WEB) { ics.href = `/api/reminder.ics?t=${t.hm}&d=${t.day}&once=1`; ics.removeAttribute("download"); }
+    if (WEB) { ics.href = `/api/reminder.ics?t=${t.hm}&d=${t.day}&once=1${resumeQuery(1500)}`; ics.removeAttribute("download"); }
     else { try { if (ics.href.startsWith("blob:")) URL.revokeObjectURL(ics.href); } catch (e) {} ics.href = URL.createObjectURL(new Blob([remindIcs(hm, true)], { type: "text/calendar" })); ics.download = "alefba-reminder.ics"; }
-    g.href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: REMIND_TEXT, details: REMIND_MORE, dates: `${t.start}/${t.end}` });
+    g.href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: REMIND_TEXT, details: remindMore(), dates: `${t.start}/${t.end}` });
     if (inApp) { // Android: the same Google Calendar page, opened in Chrome (where they're signed in) instead of in here
       main.href = `intent://${g.href.replace(/^https:\/\//, "")}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(g.href)};end`;
       main.removeAttribute("target"); main.removeAttribute("download");
-      main.textContent = `📅 Or remind me tomorrow at ${hm12(hm)} (opens Chrome)`;
+      main.textContent = `📅 Remind me tomorrow at ${hm12(hm)} (opens Chrome)`;
       return;
     }
     const [a, b] = apple ? [ics, g] : [g, ics]; // the phone's own calendar first: Apple's on an iPhone or a Mac, Google's elsewhere
@@ -9486,17 +9759,14 @@ function comebackCard(nx) {
     other.textContent = apple ? "Use Google Calendar instead" : "Use another calendar app";
   };
   // The calendar only saves it once they tap Add on the calendar screen that opens, so don't say "added" yet: say what
-  // to tap, and keep a way to open it again (or the email) in case that screen was closed or never showed.
+  // to tap, and keep a way to open it again in case that screen was closed or never showed.
   const chose = e => {
     S.prefs.remindOnce = hm; save(); count("cal_on"); count("cb_cal");
     const used = e && e.currentTarget, again = document.createElement("a");
     again.className = "btn quiet wide"; again.id = "comebackCalAgain"; again.textContent = "📅 Open the calendar again"; again.href = used ? used.href : main.href;
     if (used && used.target) { again.target = used.target; again.rel = "noopener"; }
     if (used && used.download) again.download = used.download;
-    setTimeout(() => {
-      c.replaceChildren(el("b", "cb-title", "Almost done: tap Add 📅"), el("p", "note", `Your calendar opens with tomorrow's reminder (${hm12(hm)}). Tap Add there to save it.`), again);
-      if (em && !inApp) { em.textContent = "✉️ It didn't open? Email me tomorrow"; c.append(em); }
-    }, 300);
+    setTimeout(() => { c.replaceChildren(el("b", "cb-title", "Almost done: tap Add 📅"), el("p", "note", `Your calendar opens with tomorrow's reminder (${hm12(hm)}). Tap Add there to save it.`), again); }, 300);
   };
   main.addEventListener("click", chose); other.addEventListener("click", chose);
   const time = document.createElement("input"); time.type = "time"; time.className = "remind-time"; time.id = "comebackTime"; time.value = hm; time.hidden = true;
@@ -9506,16 +9776,27 @@ function comebackCard(nx) {
   change.addEventListener("click", () => { time.hidden = false; change.hidden = true; time.focus(); });
   links();
   const small = el("div", "cb-small"); small.append(change, time); if (!inApp) small.append(other);
-  let em = null;
-  if (canEmail) {
-    em = el("button", inApp ? "btn primary wide" : "btn quiet wide", inApp ? "✉️ Email me tomorrow" : "✉️ Email me tomorrow instead"); em.type = "button"; em.id = "comebackEmail";
-    em.addEventListener("click", () => { const nc = nudgeCard(nx, false, true); if (nc) { nc.classList.add("in-comeback"); em.replaceWith(nc); nc.querySelector("input").focus(); } });
+  const calBox = el("div", "cb-cal"); calBox.id = "comebackCalBox"; calBox.append(main, small);
+  const later = el("button", "link-btn", "Later"); later.type = "button"; later.id = "comebackNo"; later.addEventListener("click", () => { count("cb_no"); c.remove(); });
+  const next = nx ? `Next up: ${lessonName(nx)}. ` : "";
+  // The email is the main way: it's the only reminder that works from every browser (inside Instagram too), and its link
+  // brings the lessons and streak along. So its box is right here, not behind another tap. The calendar is the small option.
+  const form = canEmail ? nudgeCard(nx, false, true, shown => c.replaceChildren(...shown)) : null;
+  if (form) {
+    const kid = !isAdult() && !whoUnknown();
+    c.append(el("b", "cb-title", kid ? "Grown-ups: save their streak 🔥" : "Save your streak 🔥"),
+      el("p", "note", `Get tomorrow's lesson by email. Its link brings ${kid ? "their" : "your"} lessons and streak to any phone or computer.`), form,
+      el("p", "note cb-what", "At most 3 short emails: tomorrow, then day 3 and day 7 if you haven't been back. One tap stops them."));
+    if (!noCal) { // the calendar, for someone who'd rather not give an email
+      const sw = el("button", "link-btn", "📅 Use a calendar reminder instead"); sw.type = "button"; sw.id = "comebackUseCal";
+      calBox.hidden = true;
+      sw.addEventListener("click", () => { calBox.hidden = false; sw.hidden = true; });
+      c.append(sw, calBox);
+    }
+  } else { // no email here (the app outside the website): the calendar, as before
+    c.append(el("b", "cb-title", "See you tomorrow? 🔥"), el("p", "note", `${next}A few minutes a day is how Persian sticks.`), calBox);
   }
-  if (noCal) { c.append(em, el("p", "note cb-inapp", `A calendar reminder can't be added from inside ${app}, so an email is the way here.`)); }
-  else if (inApp) c.append(em, main, small);
-  else { c.append(main, small); if (em) c.append(em); }
-  const no = el("button", "link-btn", "No thanks"); no.type = "button"; no.id = "comebackNo"; no.addEventListener("click", () => { count("cb_no"); c.remove(); });
-  c.append(no);
+  c.append(later);
   return c;
 }
 // The daily calendar reminder as a card: after a lesson, and in place of the email offer when that's turned down
@@ -9538,9 +9819,9 @@ function reminderBox(onDone, pre = "remind") { // pre: the ids, so the one in Se
   const gcal = document.createElement("a"); gcal.className = "btn quiet"; gcal.id = pre + "Google"; gcal.textContent = "Google Calendar"; gcal.target = "_blank"; gcal.rel = "noopener";
   const links = () => {
     const v = /^\d{2}:\d{2}$/.test(time.value) ? time.value : "17:00", t = remindDates(v);
-    if (WEB) { cal.href = `/api/reminder.ics?t=${t.hm}&d=${t.day}`; cal.removeAttribute("download"); }
+    if (WEB) { cal.href = `/api/reminder.ics?t=${t.hm}&d=${t.day}${resumeQuery(1500)}`; cal.removeAttribute("download"); }
     else { try { if (cal.href.startsWith("blob:")) URL.revokeObjectURL(cal.href); } catch (e) {} cal.href = URL.createObjectURL(new Blob([remindIcs(v)], { type: "text/calendar" })); cal.download = "alefba-reminder.ics"; }
-    gcal.href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: REMIND_TEXT, details: REMIND_MORE, dates: `${t.start}/${t.end}`, recur: "RRULE:FREQ=DAILY" });
+    gcal.href = "https://calendar.google.com/calendar/render?" + new URLSearchParams({ action: "TEMPLATE", text: REMIND_TEXT, details: remindMore(), dates: `${t.start}/${t.end}`, recur: "RRULE:FREQ=DAILY" });
   };
   const chose = () => { S.prefs.remind = /^\d{2}:\d{2}$/.test(time.value) ? time.value : "17:00"; S.prefs.remindAsked = true; save(); count("cal_on"); if (onDone) setTimeout(onDone, 300); };
   time.addEventListener("input", links); time.addEventListener("change", links);
@@ -9593,6 +9874,10 @@ function renderReview() {
   rr.append(el("span", "setting-lbl", S.prefs.remind ? `Daily reminder: ${S.prefs.remind} (add it again to change the time)` : "Daily reminder"), reminderBox(null, "setRemind"));
   pb.append(rr);
   const nr = nudgeRow(); if (nr) pb.append(nr);
+  if (S.ch3 && S.ch3.won && !isLittle()) { // the 3-day challenge's prizes stay here, for later
+    const cw = el("div", "plan-card ch3 won"); cw.id = "ch3Review";
+    cw.append(el("b", null, "3-day challenge: done! 🏅"), ch3Prizes("ch3r")); pb.append(cw);
+  }
   setting("Finglish under Persian words", "fing", [["auto", "Just at first"], ["always", "Always"], ["off", "Never"]], S.prefs.fing || "auto", k => (S.prefs.fing = k));
   setting("Your language, for word meanings", "lang", LANGS.map(l => [l.k, l.label]), langOf().k, k => { S.prefs.lang = k; applyLang(); });
   const ul = $("weak"); ul.replaceChildren();
@@ -10405,7 +10690,7 @@ document.addEventListener("keydown", e => {
   const ex = R.finish ? null : current();
   if (ex && R.phase === "answer" && ex.type === "choice" && /^[1-4]$/.test(e.key)) { answerChoice(Number(e.key) - 1); e.preventDefault(); }
   else if (ex && R.phase === "answer" && ex.type === "rally" && /^[1-6]$/.test(e.key)) { rallyPick(Number(e.key) - 1); e.preventDefault(); }
-  else if (e.key === "Enter" && !$("mainBtn").hidden && !$("mainBtn").disabled && document.activeElement.tagName !== "BUTTON") { mainAction(); e.preventDefault(); }
+  else if (e.key === "Enter" && !$("mainBtn").hidden && !$("mainBtn").disabled && !/^(BUTTON|INPUT|TEXTAREA|SELECT|A)$/.test(document.activeElement.tagName)) { mainAction(); e.preventDefault(); } // not while typing in a box (the email on the finish screen): Enter there mustn't start the next lesson
 });
 
 if (PREVIEWING) { // a reminder that what's new isn't switched on for everyone yet

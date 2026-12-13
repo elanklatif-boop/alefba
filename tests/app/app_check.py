@@ -63,7 +63,7 @@ with sync_playwright() as p:
     check("after the 2nd lesson the reminder card shows", pg.is_visible("#remindCard"))
     pg.screenshot(path="remind/finish_card.png", full_page=True)
     href = pg.get_attribute("#remindCal", "href"); g = pg.get_attribute("#remindGoogle", "href")
-    check(f"calendar link goes to the server file ({href})", re.match(r"^/api/reminder\.ics\?t=1700&d=20\d{6}$", href or ""))
+    check(f"calendar link goes to the server file ({href})", re.match(r"^/api/reminder\.ics\?t=1700&d=20\d{6}(&r=[A-Za-z0-9_-]+)?$", href or ""))
     check("Google link repeats daily at 5pm", "action=TEMPLATE" in g and "RRULE%3AFREQ%3DDAILY" in g and "T170000" in g, g)
     pg.fill("#remindTime", "19:30"); pg.dispatch_event("#remindTime", "change")
     check("changing the time changes the links", "t=1930" in pg.get_attribute("#remindCal", "href") and "T193000" in pg.get_attribute("#remindGoogle", "href"))
@@ -80,6 +80,7 @@ with sync_playwright() as p:
     c.close()
     # 'No thanks' removes it and it isn't offered again
     c, pg, errs = page(b, st(done={"a1-1": True, "a1-2": True}))
+    pg.evaluate("localStorage.setItem('alefba-install', 'no')") # the home-screen card takes this turn otherwise
     pg.evaluate("openLesson(LESSONS.find(l => l.kind === 'words' && l.level.index === 0))"); pg.wait_for_timeout(300); pg.evaluate("finishLesson()"); pg.wait_for_timeout(300)
     check("offered on a later lesson for someone who hasn't seen it", pg.is_visible("#remindCard"))
     pg.click("#remindNo"); pg.wait_for_timeout(200)

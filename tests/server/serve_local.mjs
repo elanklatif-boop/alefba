@@ -16,7 +16,14 @@ const ASSETS = { fetch: async r => {
 } };
 const env = { DB: db, ASSETS, STATS_KEY: "local-test-key-123" };
 const port = Number(process.argv[2] || 8830);
+// MAIL=1: a pretend email service too, so the reminder emails can be tried end to end; what was "sent" is at /__emails
+let mail = null;
+if (process.env.MAIL) {
+  const m = await import("./mocks.mjs"); mail = m.state; m.resendServer(port + 1);
+  Object.assign(env, { RESEND_API_KEY: "re_" + "test_0123456789abcdefghij", RESEND_BASE_URL: "http://127.0.0.1:" + (port + 1), EMAIL_FROM: "hello@alefba.example" });
+}
 http.createServer(async (req, res) => {
+  if (mail && req.url === "/__emails") { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify(mail.emails)); return; }
   const chunks = []; for await (const c of req) chunks.push(c);
   const headers = new Headers(); for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
   headers.set("CF-Connecting-IP", req.socket.remoteAddress || "127.0.0.1");

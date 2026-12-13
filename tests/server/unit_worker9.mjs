@@ -218,6 +218,22 @@ r = await A.talk(env(), opening, null, "key-third-1");
 check("if the reply was lost and the app sends the opening again, it's the same talk", r.status === 200 && r.json.talk_id === third && freeUsed(mom) === 3, r.json.talk_id);
 r = await A.talk(env(), opening, null, "key-fourth-1");
 check("a fourth talk needs a plan, and the app is told what's left", r.status === 402 && r.json.error === "no_talks" && r.json.account.kind === "free" && r.json.account.left === 0, r.json);
+// ----- the 3-day challenge's bonus talk: one extra free talk, once per address -----
+r = await new Agent().post(env(), "/api/bonus", { why: "streak3" });
+check("the bonus talk needs a signed-in family", r.status === 401 && r.json.error === "sign_in", r.json);
+r = await A.post(env(), "/api/bonus", { why: "because" });
+check("it has to be asked for the challenge", r.status === 400, r.json);
+r = await A.post(env(), "/api/bonus", { why: "streak3" });
+check("the bonus adds one free talk to a family that had none left", r.status === 200 && r.json.added === 1 && r.json.account.left === 1 && r.json.account.canTalk === true && r.json.account.free === 4 && r.json.account.bonus === true, r.json);
+r = await A.post(env(), "/api/bonus", { why: "streak3" });
+check("asking again adds nothing more", r.status === 200 && r.json.added === 0 && r.json.account.left === 1, r.json);
+r = await A.talk(env(), opening, null, "key-bonus-1");
+check("the bonus talk can be used", r.status === 200 && r.json.account.left === 0 && freeUsed(mom) === 4, r.json.account);
+r = await A.talk(env(), opening, null, "key-bonus-2");
+check("and after it, the next one needs a plan again", r.status === 402 && r.json.account.left === 0 && freeUsed(mom) === 4, r.json);
+r = await A.call(env(), "/api/me");
+check("the account shows the bonus was taken, so it isn't offered twice", r.json.bonus === true && r.json.free === 4, r.json);
+db.x("UPDATE free_ledger SET used = 3, bonus = 0 WHERE h = ?", ledgerKey(mom)); // back to where the tests below expect this family
 const twoAtOnce = new Agent(); await twoAtOnce.signIn(env(), "twins@example.com");
 setFreeUsed("twins@example.com", 2);
 let both = await Promise.all([twoAtOnce.talk(env(), opening, null, "twin-a-0001"), twoAtOnce.fresh().talk(env(), opening, null, "twin-b-0001")]);

@@ -210,6 +210,7 @@ export function resendServer(port = 9789) {
     if (!String(req.headers["authorization"] || "").startsWith("Bearer re_")) return send(res, 401, { statusCode: 401, message: "API key is invalid", name: "validation_error" });
     if (u.pathname === "/domains") return send(res, 200, { data: state.verifiedDomains.map((d, i) => ({ id: "d" + i, name: d, status: "verified" })) });
     if (u.pathname === "/emails" && req.method === "POST") {
+      if (state.resend429 > 0) { state.resend429--; return send(res, 429, { statusCode: 429, message: "Too many requests", name: "rate_limit_exceeded" }); } // told to slow down, this many times
       const b = JSON.parse(raw), dom = (/@([^\s@>]+)>?$/.exec(b.from) || [])[1];
       if (state.resendFail || !state.verifiedDomains.includes(dom)) return send(res, 403, { statusCode: 403, message: `The ${dom} domain is not verified.`, name: "validation_error" });
       const id = nid("email");

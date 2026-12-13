@@ -47,7 +47,7 @@ with sync_playwright() as p:
     check("the finish says they read 2 Persian words (not 'your first': it may not be)", "You just read 2 Persian words!" in pg.inner_text("#exBox") and "first Persian" not in pg.inner_text("#exBox"))
     check("the left-out letters wait for next time", pg.evaluate("JSON.stringify(S.later)") == json.dumps({"unit":0,"letters":["پ","ت","ث"]}, ensure_ascii=False, separators=(",",":")), pg.evaluate("JSON.stringify(S.later)"))
     check("the finish screen says what's next", pg.is_visible("#upNext") and "up next" in pg.inner_text("#upNext").lower())
-    check("and asks about coming back first (not who's learning yet)", pg.is_visible("#comebackCard") and not pg.is_visible("#whoCard") and not pg.is_visible("#nudgeCard"))
+    check("and asks about coming back first (not who's learning yet), with the email box on the card", pg.is_visible("#comebackCard") and not pg.is_visible("#whoCard") and pg.is_visible("#comebackCard #nudgeEmail"))
     check("not the home screen or calendar card yet", not pg.is_visible("#installBanner") and not pg.is_visible("#remindCard"))
     pg.screenshot(path="first/finish1.png", full_page=False)
     pg.evaluate("closeLesson()"); pg.wait_for_timeout(200)

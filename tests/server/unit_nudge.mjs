@@ -75,6 +75,45 @@ let ok = 0;
 for (let i = 0; i < 8; i++) { const x = await call(env(), "/api/nudge/start", { body: { email: `kid${i}@example.com`, agree: true, next }, sameIp: "10.77.0.1" }); if (x.status === 200) ok++; }
 check(`one place can ask for only a few addresses a day (${ok})`, ok >= 1 && ok <= 4, ok);
 
+// ----- up to 3 emails (for those who agreed to the newer wording), each carrying the learner's place -----
+const R = "eyJ2IjoxLCJwIjp7InNraXBwZWQiOnRydWV9LCJkIjoiYTEtMSJ9"; // a resume code, as the app makes it
+const n0 = state.emails.length, t1 = Date.now();
+r = await call(env(), "/api/nudge/start", { body: { email: "dad@example.com", agree: true, next, r: R, seq: 3 } });
+const tok3 = r.json && r.json.token, three = state.emails.slice(n0);
+const hours = three.map(x => Math.round((Date.parse(x.scheduled_at) - t1) / 3600e3));
+check(`three emails are booked: the next day, day 3 and day 7 (${hours})`, r.status === 200 && three.length === 3 && hours.join() === "23,71,167" && three.every(x => x.to[0] === "dad@example.com"), hours);
+check("each is worded differently, and the last says it's the last", new Set(three.map(x => x.subject)).size === 3 && /last reminder/i.test(three[2].subject) && three[2].text.includes("no more emails will come"), three.map(x => x.subject));
+check("every link carries the learner's place", three.every(x => x.text.includes("/?ref=email&r=" + R) && x.html.includes("?ref=email&amp;r=" + R)), three[0].text);
+check("each says how many can come, and how to stop them", three.every(x => x.text.includes("At most 3 come after a lesson") && x.text.includes("/api/nudge/stop?t=" + tok3) && x.headers["List-Unsubscribe"]), three[1].text);
+const row3 = db.q("SELECT * FROM nudges WHERE email = 'dad@example.com'")[0];
+check("the three bookings are kept together, and nothing about the learner", row3.email_id === three.map(x => x.id).join(",") && !JSON.stringify(row3).includes(R) && Math.abs(row3.send_at - Date.parse(three[2].scheduled_at)) < 5, row3);
+// another lesson: all three move
+r = await call(env(), "/api/nudge", { body: { token: tok3, next: { t: "Shapes in words" }, r: R, seq: 3 } });
+const again3 = state.emails.slice(n0 + 3);
+check("another lesson cancels all three and books three again", r.status === 200 && three.every(x => x.canceled) && again3.length === 3 && again3.every(x => !x.canceled && x.text.includes("Shapes in words")), again3.length);
+// someone who agreed to one email (before this) still gets one, even though the link now carries their place
+r = await call(env(), "/api/nudge", { body: { token: tok3, next, r: R } });
+const one = state.emails.slice(n0 + 6);
+check("without seq 3, one email, with the earlier promise", r.status === 200 && again3.every(x => x.canceled) && one.length === 1 && one[0].text.includes("It only comes the day after a lesson") && one[0].text.includes("&r=" + R), one.length);
+// a code that isn't one is left out, never passed on
+r = await call(env(), "/api/nudge", { body: { token: tok3, next, r: 'x"><script>alert(1)</script>', seq: 3 } });
+const bad = state.emails.slice(n0 + 7);
+check("a code that isn't a resume code is dropped", r.status === 200 && bad.length === 3 && bad.every(x => !x.html.includes("<script") && !x.text.includes("&r=") && x.html.includes('?ref=email"')), bad[0] && bad[0].html.slice(0, 600));
+r = await call(env(), "/api/nudge/stop", { body: { token: tok3 } });
+check("stopping cancels every booked email and forgets the address", r.status === 200 && bad.every(x => x.canceled) && db.q("SELECT * FROM nudges WHERE email = 'dad@example.com'").length === 0, bad.map(x => x.canceled));
+// the email service says slow down: it waits and tries once more
+state.resend429 = 1;
+r = await call(env(), "/api/nudge/start", { body: { email: "gran@example.com", agree: true, next, seq: 3 } });
+check("told to slow down once, it tries again and still books three", r.status === 200 && state.emails.filter(x => x.to[0] === "gran@example.com").length === 3, r);
+
+// ----- the calendar reminder's link carries the place too -----
+r = await call(env(), "/api/reminder.ics?t=1730&d=20261214&once=1&r=" + R, { method: "GET" });
+const unfolded = r.text.replace(/\r\n /g, "");
+check("the calendar file's link carries the learner's place", r.status === 200 && unfolded.includes("URL:https://learnalefba.com/?ref=reminder&r=" + R) && unfolded.includes("DTSTART:20261214T173000") && !unfolded.includes("RRULE"), unfolded);
+check("its lines are folded short, as calendar files must be", r.text.split("\r\n").every(l => l.length <= 75), r.text.split("\r\n").map(l => l.length));
+r = await call(env(), "/api/reminder.ics?t=1730&d=20261214&r=" + encodeURIComponent("bad code\r\nX-EVIL:1"), { method: "GET" });
+check("a bad code is left out of the calendar file", r.status === 200 && r.text.includes("URL:https://learnalefba.com/?ref=reminder\r\n") && !r.text.includes("EVIL"), r.text);
+
 // the stats page lists the new events
 r = await call(env(), "/api/usage", { body: { e: ["nudge_on", "from_email", "from_email"], d: new Date().toISOString().slice(0, 10) } });
 const u = Object.fromEntries(db.q("SELECT name, n FROM usage").map(x => [x.name, x.n]));

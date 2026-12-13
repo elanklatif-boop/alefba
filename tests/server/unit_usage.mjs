@@ -67,7 +67,7 @@ check("the first-lesson columns say how people started", ft.includes("<th>Start 
 await call(env(), "/api/usage", { method: "POST", body: { e: ["comeback_show", "comeback_show", "comeback_show", "comeback_show", "cb_keep", "cb_keep", "cb_cal", "cb_email", "cb_no", "pay_l3", "pay_l3", "pay_l3", "pay_l3", "pay_price", "pay_price", "pay_plan", "pay_checkout"], d: today } });
 r = await post(env(K), "a-long-secret-123456");
 const ab = r.text.slice(r.text.indexOf("<h2>After the first lesson"));
-check("the stats page shows what people chose after the first lesson", ab.includes("Tapped Keep going (straight into lesson 2)</td><td>2 (50%)") && ab.includes("Set a calendar reminder for tomorrow</td><td>1 (25%)") && ab.includes("Gave an email for tomorrow</td><td>1 (25%)") && ab.includes("Tapped No thanks</td><td>1 (25%)"), ab.slice(0, 900));
+check("the stats page shows what people chose after the first lesson", ab.includes("Tapped Keep going (straight into lesson 2)</td><td>2 (50%)") && ab.includes("Set a calendar reminder for tomorrow instead</td><td>1 (25%)") && ab.includes("Gave an email (tomorrow's lesson, with their streak)</td><td>1 (25%)") && ab.includes("Tapped Later</td><td>1 (25%)") && ab.includes("Saw “Save your streak”"), ab.slice(0, 900));
 const wp = r.text.slice(r.text.indexOf("<h2>The way to a plan"));
 check("and the way to a plan, step by step", wp.includes("Finished Level 3 (the last free level)</td><td>4</td>") && wp.includes("Saw the price</td><td>2 (50%)") && wp.includes("Tapped a plan</td><td>1 (50%)") && wp.includes("Went to the payment page</td><td>1 (100%)") && wp.includes("Paid</td><td>0 (0%)"), wp.slice(0, 900));
 // the calendar file: every day from Settings, just tomorrow after the first lesson
