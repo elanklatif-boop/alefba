@@ -64,17 +64,23 @@ h1 { margin: 0; font-family: var(--font-head); font-weight: 600; font-size: clam
 .say b { display: block; font-family: var(--font-fa); font-weight: 600; font-size: 1.35rem; color: #fff; direction: rtl; }
 .book { border: 0; background: none; padding: 0; cursor: pointer; perspective: 900px; -webkit-tap-highlight-color: transparent; }
 .book:focus-visible { outline: 3px solid var(--saffron); outline-offset: 8px; border-radius: 14px; }
-.cover { position: relative; width: 190px; height: 250px; border-radius: 8px 14px 14px 8px; background: linear-gradient(135deg, var(--pom), var(--pom-deep)); box-shadow: inset 10px 0 0 rgba(0,0,0,.22), 0 18px 40px rgba(0,0,0,.45); display: grid; place-items: center; transform-origin: left center; transition: transform .6s ease; }
-.cover::before { content: ""; position: absolute; inset: 12px 12px 12px 22px; border: 2px solid rgba(242,178,60,.7); border-radius: 6px; }
+.bk { --bw: 190px; --bh: 250px; position: relative; display: block; width: var(--bw); height: var(--bh); transform-style: preserve-3d; }
+.cover { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d; transform: translateZ(2px); transition: transform .6s ease; z-index: 3; }
+.cover .front { position: absolute; inset: 0; border-radius: 8px 14px 14px 8px; background: linear-gradient(135deg, var(--pom), var(--pom-deep)); box-shadow: inset 10px 0 0 rgba(0,0,0,.22), 0 18px 40px rgba(0,0,0,.45); display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.cover .front::before { content: ""; position: absolute; inset: 12px 12px 12px 22px; border: 2px solid rgba(242,178,60,.7); border-radius: 6px; }
+.cover .inside { position: absolute; inset: 0; transform: rotateY(180deg); backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 14px 8px 8px 14px; border: 6px solid var(--pom-deep); }
+.page, .cover .inside, .leaf { background: linear-gradient(90deg, #efe2c4, #fbf3df 18%, #fbf3df); }
+.page::before, .cover .inside::before, .leaf::before { content: ""; position: absolute; inset: 30px 22px 34px; background: repeating-linear-gradient(to bottom, transparent 0 13px, rgba(120,80,40,.22) 13px 15px); border-radius: 2px; }
+.page { position: absolute; inset: 4px 3px 4px 0; border-radius: 3px 10px 10px 3px; box-shadow: 3px 0 0 #e6d6b3, 6px 0 0 #d9c69e, 0 18px 40px rgba(0,0,0,.45); }
+.leaf { position: absolute; inset: 4px 3px 4px 0; border-radius: 3px 10px 10px 3px; transform-origin: left center; opacity: 0; backface-visibility: visible; z-index: 2; }
+.glow { position: absolute; inset: -60px -60px; border-radius: 50%; background: radial-gradient(closest-side, rgba(242,178,60,.85), rgba(242,178,60,.25) 60%, transparent); opacity: 0; transform: translateZ(-1px); pointer-events: none; }
 .cover .t { font-family: var(--font-fa-display); font-size: 3.4rem; color: var(--saffron); line-height: 1; direction: rtl; }
 .cover .s { position: absolute; bottom: 28px; font-family: var(--font-fa); font-size: .95rem; color: rgba(255,255,255,.8); direction: rtl; }
-.book:hover .cover { transform: rotateY(-8deg); }
-.book.opening .cover { transform: rotateY(-75deg); }
-/* opening: the book glows brighter and trembles while the music builds, then opens as the fâl lands */
-.book.building .cover { animation: glowup 2s ease-in forwards; }
-@media (prefers-reduced-motion: no-preference) { .book.building { animation: tremble 2s ease-in forwards; } }
-@keyframes glowup { to { box-shadow: inset 10px 0 0 rgba(0,0,0,.22), 0 18px 40px rgba(0,0,0,.45), 0 0 70px 18px rgba(242,178,60,.75); } }
-@keyframes tremble { 0%, 30% { transform: none; } 40% { transform: rotate(-1deg) scale(1.01); } 50% { transform: rotate(1deg) scale(1.02); } 60% { transform: rotate(-1.5deg) scale(1.03); } 70% { transform: rotate(1.5deg) scale(1.04); } 80% { transform: rotate(-2deg) scale(1.05); } 90% { transform: rotate(2deg) scale(1.06); } 100% { transform: scale(1.06); } }
+.book:not(.building):hover .cover { transform: rotateY(-8deg) translateZ(2px); }
+/* opening: the cover swings open, the pages flick faster and faster while the music builds and the glow grows,
+   and the fâl lands on the climax (the timings are in FLIPS below, and the music is made from the same numbers) */
+.fal.in { animation: falIn .55s cubic-bezier(.2,.8,.2,1); }
+@keyframes falIn { 0% { opacity: 0; transform: translateY(14px) scale(.95); box-shadow: 0 0 0 0 rgba(242,178,60,0); } 35% { opacity: 1; box-shadow: 0 0 70px 10px rgba(242,178,60,.55); } 100% { transform: none; box-shadow: 0 0 0 0 rgba(242,178,60,0); } }
 .say.speaking b { color: var(--saffron); text-shadow: 0 0 18px rgba(242,178,60,.55); transition: color .3s, text-shadow .3s; }
 /* "Tap to begin": browsers only play sound after a tap, so the page opens on this */
 .begin { position: fixed; inset: 0; z-index: 10; border: 0; width: 100%; margin: 0; cursor: pointer; color: #fff; font: inherit; text-align: center;
@@ -171,7 +177,7 @@ body.big .finglish { font-size: clamp(1.2rem, 2vw, 1.8rem); }
 body.big .meaning, body.big .forwish { font-size: clamp(1.15rem, 1.8vw, 1.6rem); }
 body.big .say { font-size: 1.3rem; }
 body.big .say b { font-size: 2rem; }
-body.big .cover { width: 260px; height: 340px; }
+body.big .bk { --bw: 260px; --bh: 340px; }
 body.big .cover .t { font-size: 4.6rem; }
 body.big .tap { font-size: 1.4rem; }
 body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
@@ -192,7 +198,7 @@ body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
     <div class="stage" id="stage">
       <p class="say" id="say">Close your eyes and make a wish. Families say first:<b lang="fa">ای حافظ شیرازی، تو محرم هر رازی</b>“Hafez of Shiraz, you who know every secret”</p>
       <button class="book" type="button" id="book" aria-label="Open the book of Hafez">
-        <span class="cover" aria-hidden="true"><span class="t">حافظ</span><span class="s">دیوان</span></span>
+        <span class="bk" id="bk" aria-hidden="true"><span class="glow" id="glow"></span><span class="page"></span><span id="leaves"></span><span class="cover" id="cover"><span class="front"><span class="t">حافظ</span><span class="s">دیوان</span></span><span class="inside"></span></span></span>
       </button>
       <p class="tap" id="tapHint">Tap the book</p>
 
@@ -332,20 +338,48 @@ body.big .btn { font-size: 1.15rem; padding: 14px 22px; }
     $("againBtn").focus({ preventScroll: true });
     if (!document.body.classList.contains("big")) $("fal").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
-  // the music builds for 2.5 seconds while the book glows; it opens at 2 and the fâl lands on the chime
+  // Opening the book (2.5 s, in step with yalda_open.mp3, made by tools-audio/yalda_sounds.py from the same numbers):
+  // the cover swings open, then the pages flick over faster and faster ([start, length] in seconds) while the book
+  // grows and glows, and the fâl lands on the climax.
   var BUILD = 2500, building = false;
+  var FLIPS = (function () { var a = [], t = 0.40; while (t < 2.1) { var p = (t - 0.4) / 1.7; a.push([t, 0.5 - 0.3 * p]); t += 0.26 - 0.19 * Math.pow(p, 0.7); } a.push([2.12, 0.38]); return a; })();
+  var LEAVES = []; for (var li = 0; li < 6; li++) { var lf = document.createElement("span"); lf.className = "leaf"; $("leaves").append(lf); LEAVES.push(lf); }
+  var anims = [];
+  function anim(el, frames, opts) { if (!el.animate) return; var a = el.animate(frames, Object.assign({ fill: "forwards" }, opts)); anims.push(a); return a; }
+  function closeBook() { anims.forEach(function (a) { try { a.cancel(); } catch (e) {} }); anims = []; LEAVES.forEach(function (l) { l.style.opacity = 0; }); }
   function open() {
     if (!FAL.length || building) return;
     building = true;
-    var b = $("book"); b.classList.add("building");
+    var b = $("book"); b.classList.add("building"); $("tapHint").style.visibility = "hidden";
     hush("yalda_hafez.mp3"); sfx("yalda_open.mp3");
     count("yalda_fal");
-    setTimeout(function () { b.classList.add("opening"); }, BUILD - 500);
-    setTimeout(function () { b.classList.remove("building", "opening"); building = false; show(nextIndex()); }, BUILD);
+    var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches, half = $("bk").offsetWidth / 2;
+    anim($("glow"), [{ opacity: 0, transform: "translateZ(-1px) scale(.7)" }, { opacity: .35, offset: .25 }, { opacity: 1, transform: "translateZ(-1px) scale(1.15)", offset: .97 }, { opacity: 1, transform: "translateZ(-1px) scale(1.3)" }], { duration: BUILD, easing: "ease-in" });
+    if (!still) {
+      // the book slides over as it opens, so the open spread stays in the middle, and grows a little toward the end
+      // the open spread is twice as wide as the book: on a phone it shrinks a little to fit the screen
+      var fit = Math.min(1, ($("stage").clientWidth - 24) / (4 * half)), s1 = fit, s2 = Math.min(1.08, fit * 1.06);
+      anim($("bk"), [{ transform: "translateX(0) scale(1)" }, { transform: "translateX(" + half + "px) scale(" + s1 + ")", offset: .18 }, { transform: "translateX(" + half + "px) scale(" + s2 + ")" }], { duration: BUILD, easing: "ease-in-out" });
+      anim($("cover"), [{ transform: "rotateY(0deg) translateZ(2px)" }, { transform: "rotateY(-176deg) translateZ(2px)" }], { duration: 480, easing: "cubic-bezier(.25,.7,.25,1)" });
+      FLIPS.forEach(function (f, k) {
+        var leaf = LEAVES[k % LEAVES.length];
+        setTimeout(function () {
+          if (!building) return;
+          leaf.style.zIndex = 10 + k;   // the newest leaf flips on top
+          leaf.style.opacity = 1;
+          anim(leaf, [{ transform: "rotateY(0deg) translateZ(1px)", filter: "brightness(1)" }, { transform: "rotateY(-90deg) translateZ(1px)", filter: "brightness(.78)", offset: .5 }, { transform: "rotateY(" + (-170 + (k % 3)) + "deg) translateZ(1px)", filter: "brightness(.96)" }], { duration: f[1] * 1000, easing: "cubic-bezier(.35,.05,.35,1)" });
+        }, f[0] * 1000);
+      });
+    }
+    setTimeout(function () {
+      b.classList.remove("building"); building = false; closeBook();
+      show(nextIndex());
+      var c = $("fal"); c.classList.remove("in"); void c.offsetWidth; c.classList.add("in");
+    }, BUILD);
   }
   // "Take another": back to the book, so each person makes their own wish first
   function again() {
-    $("fal").hidden = true; $("book").hidden = false; $("tapHint").hidden = false; $("say").hidden = false;
+    $("fal").hidden = true; $("book").hidden = false; $("tapHint").hidden = false; $("tapHint").style.visibility = ""; $("say").hidden = false;
     $("book").focus({ preventScroll: true });
   }
   $("book").addEventListener("click", open);

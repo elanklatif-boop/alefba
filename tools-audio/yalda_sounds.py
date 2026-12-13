@@ -64,21 +64,45 @@ a, b = load(SRC + "/reel_hafez_1.mp3"), load(SRC + "/reel_hafez_2.mp3")
 v = np.concatenate([a[: int(2.36 * SR)], np.zeros(int(0.12 * SR)), b[int(0.06 * SR):]])
 wav("/tmp/_gm.wav", v); mp3("/tmp/_gm.wav", "yalda_hafez.mp3", -20)
 
-# 3) opening the book: 2.5 s of santur getting faster and higher over a swelling pad and a rising shimmer,
-#    then the landing: a bell chord, a santur roll and a soft frame-drum hit, ringing out
-LAND = 2.5; x = np.zeros(int((LAND + 2.4) * SR)); s = np.zeros_like(x)
-ARP = [69, 72, 76, 81]; t = 0.0; k = 0
-while t < LAND - 0.05:
-    p = t / LAND; step = 0.22 - 0.15 * p                      # the notes come faster and faster
-    put(s, t, santur(hz(ARP[k % 4] + 12 * (k // 4 % 2) + (5 if p > 0.6 else 0)), 1.0, 0.45 + 0.6 * p)); k += 1; t += step
-put(x, 0, pad((57, 60, 64, 69), LAND + 0.3, LAND * 0.9, 0.3), 1.0)
-rt = T(LAND); put(x, 0, sosfilt(butter(2, [900, 7000], "bp", fs=SR, output="sos"), rng.standard_normal(len(rt))) * (rt / LAND) ** 2.4 * 0.32)
-for q in range(6): put(x, LAND - 0.3 + q * 0.05, sosfilt(butter(2, [700, 2800], "bp", fs=SR, output="sos"), rng.standard_normal(int(0.06 * SR))) * np.exp(-T(0.06) * 60) * (0.2 + 0.1 * q))
-dt = T(0.5); dum = np.sin(2 * np.pi * np.cumsum(70 + 40 * np.exp(-dt * 30)) / SR) * np.exp(-dt * 8) * 0.9
-put(x, LAND, dum, 1.2)
-for n, g in ((81, 0.9), (88, 0.6), (93, 0.5), (100, 0.3)): put(x, LAND, bell(hz(n)), g)
-for i, n in enumerate((57, 64, 69, 72, 76, 81, 84, 88)): put(s, LAND + i * 0.035, santur(hz(n), 2.2, 1.0))
-put(x, LAND, pad((57, 64, 69, 72), 2.3, 0.05, 1.6), 1.3)
-sh = T(2.0); put(x, LAND, sum(np.sin(2 * np.pi * hz(n) * sh + j) for j, n in enumerate((100, 105, 108, 112))) / 4 * np.exp(-sh * 2.4) * 0.2)
-y = room(x + s * 0.9, 0.25); n = int(0.4 * SR); y[-n:] *= np.linspace(1, 0, n)
-wav("/tmp/_op.wav", y); mp3("/tmp/_op.wav", "yalda_open.mp3", -19)
+# 3) opening the book, in step with the page (FLIPS in site/yalda.html): a soft thump and whoosh as the cover swings
+#    open, then for every page that flicks over a paper flutter, a santur note a step higher and a daf tap, coming faster
+#    and faster over a swelling pad and a rising shimmer, a daf roll into the climax at 2.5 s, and then the climax:
+#    a deep frame-drum hit, a bell chord, a santur roll up the scale and a ringing shimmer.
+LAND = 2.5; x = np.zeros(int((LAND + 2.6) * SR)); s = np.zeros_like(x)
+FLIPS = []; t = 0.40
+while t < 2.1:
+    p = (t - 0.4) / 1.7; FLIPS.append((t, 0.5 - 0.3 * p)); t += 0.26 - 0.19 * p ** 0.7
+FLIPS.append((2.12, 0.38))
+BPF = butter(2, [1500, 7000], "bp", fs=SR, output="sos")
+def flutter(d):   # a page turning: a quick papery rustle that swells and drops
+    tt = T(d); n = sosfilt(BPF, rng.standard_normal(len(tt)))
+    return n * np.sin(np.pi * tt / d) ** 1.5 * (1 + 0.6 * np.sin(2 * np.pi * 38 * tt)) * 0.18
+def dum(g=1.0, f0=60):
+    tt = T(0.6); return np.sin(2 * np.pi * np.cumsum(f0 + 55 * np.exp(-tt * 28)) / SR) * np.exp(-tt * 7) * g
+TBP = butter(2, [1100, 4200], "bp", fs=SR, output="sos")
+def tak(g=1.0):
+    tt = T(0.12); return sosfilt(TBP, rng.standard_normal(len(tt))) * np.exp(-tt * 45) * g * 0.45
+# the cover opening
+put(x, 0.02, dum(0.5, 48)); ot = T(0.5); put(x, 0.0, sosfilt(butter(2, [300, 3000], "bp", fs=SR, output="sos"), rng.standard_normal(len(ot))) * np.sin(np.pi * ot / 0.5) ** 2 * 0.22)
+put(s, 0.05, santur(hz(57), 1.6, 0.7)); put(s, 0.05, santur(hz(64), 1.6, 0.5))
+# a page at a time, each note one step higher up A harmonic minor
+SCALE = [57, 59, 60, 62, 64, 65, 68, 69, 71, 72, 74, 76, 77, 80, 81, 83, 84]
+for k, (ft, fd) in enumerate(FLIPS[:-1]):
+    p = k / (len(FLIPS) - 2)
+    put(x, ft, flutter(fd * 0.8), 0.7 + 0.5 * p)
+    put(s, ft, santur(hz(SCALE[min(k + 2, len(SCALE) - 1)] + 12), 1.0, 0.45 + 0.65 * p))
+    put(x, ft, tak(0.5 + 0.6 * p))
+    if k % 2 == 0: put(x, ft, dum(0.25 + 0.45 * p))
+put(x, FLIPS[-1][0], flutter(0.38), 1.2)
+# the swell under it all: a pad that grows, a shimmer that rises, and a daf roll for the last 0.35 s
+put(x, 0, pad((57, 60, 64, 69), LAND + 0.25, LAND * 0.95, 0.25), 1.2)
+rt = T(LAND); put(x, 0, sosfilt(butter(2, [1200, 9000], "bp", fs=SR, output="sos"), rng.standard_normal(len(rt))) * (rt / LAND) ** 2.6 * 0.4)
+for q in range(9): put(x, LAND - 0.36 + q * 0.04, tak(0.5 + 0.1 * q))
+# the climax
+put(x, LAND, dum(1.6, 52)); put(x, LAND, dum(0.9, 75))
+for n, g in ((69, 1.0), (76, 0.7), (81, 0.6), (88, 0.45), (93, 0.3)): put(x, LAND, bell(hz(n), 2.6), g)
+for i, n in enumerate((57, 64, 69, 72, 76, 81, 84, 88, 93)): put(s, LAND + i * 0.03, santur(hz(n), 2.4, 1.1))
+put(x, LAND, pad((57, 64, 69, 72, 76), 2.5, 0.03, 1.8), 1.5)
+sh = T(2.4); put(x, LAND, sum(np.sin(2 * np.pi * hz(n) * sh + j) for j, n in enumerate((100, 105, 108, 112))) / 4 * np.exp(-sh * 2.0) * 0.25)
+y = room(x + s * 0.9, 0.28); n = int(0.5 * SR); y[-n:] *= np.linspace(1, 0, n)
+wav("/tmp/_op.wav", y); mp3("/tmp/_op.wav", "yalda_open.mp3", -17)
